@@ -56,6 +56,7 @@ import com.lmelp.mobile.ui.components.EmptyState
 import com.lmelp.mobile.ui.components.ErrorMessage
 import com.lmelp.mobile.ui.components.LoadingIndicator
 import com.lmelp.mobile.ui.components.NoteBadge
+import com.lmelp.mobile.ui.components.PassageIndicator
 import com.lmelp.mobile.viewmodel.LivreDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -261,6 +262,7 @@ fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        groupe.passage?.let { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
     }
 }
 

@@ -42,9 +42,12 @@ CREATE TABLE episodes (
     description     TEXT,
     url             TEXT,               -- URL RadioFrance
     duree           INTEGER,            -- Durée en secondes
-    masked          INTEGER DEFAULT 0   -- Épisode masqué (0/1)
+    masked          INTEGER DEFAULT 0,  -- Épisode masqué (0/1)
+    audio_rel_filename TEXT             -- Chemin relatif de l'audio intégral (issue #197)
 );
 ```
+
+`audio_rel_filename` est un chemin relatif (ex. `2026/24613-15.11.2026-ITEMA_….m4a`), jamais une URL : la SQLite est publique. L'appli construit l'URL de lecture avec l'adresse de lmelp-streaming réglée dans l'appli (contrat #195).
 
 ### `livres`
 
@@ -130,6 +133,29 @@ CREATE TABLE emission_livres (
     FOREIGN KEY (livre_id) REFERENCES livres(id)
 );
 ```
+
+### `passages`
+
+Passages (issue #197, contrat #195) : portion de l'audio intégral d'un épisode où les critiques parlent d'un livre. Collection MongoDB `passages`, écrite par back-office-lmelp.
+
+```sql
+CREATE TABLE passages (
+    episode_id  TEXT NOT NULL,          -- Référence vers episodes.id
+    livre_id    TEXT NOT NULL,          -- Référence vers livres.id
+    debut_ms    INTEGER NOT NULL,       -- Début, en ms dans l'audio de l'épisode
+    fin_ms      INTEGER NOT NULL,       -- Fin, en ms
+    origine     TEXT,                   -- 'auto' | 'corrige'
+    PRIMARY KEY (episode_id, livre_id),
+    FOREIGN KEY (episode_id) REFERENCES episodes(id),
+    FOREIGN KEY (livre_id) REFERENCES livres(id)
+);
+CREATE INDEX index_passages_livre_id ON passages(livre_id);
+```
+
+- Seuls les Passages **avec `livre_oid` et non supprimés** sont exportés : un Passage sans livre attend une validation dans le back-office.
+- Clé naturelle `(episode_id, livre_id)`, au plus un Passage par livre et par émission. L'`_id` MongoDB n'est pas exporté : le back-office recalcule les Passages d'un épisode à chaque écriture.
+- Passages orphelins (épisode ou livre absent de l'export) : exclus avec un `WARNING`, comme les avis.
+- Une correction de Passage dans le back-office n'atteint l'appli qu'au prochain export publié. La table entre dans `content_hash`.
 
 ### `palmares`
 
@@ -338,12 +364,13 @@ CREATE INDEX idx_recommendations_rank ON recommendations(rank);
 | Collection MongoDB | Table SQLite | Transformations |
 |-------------------|--------------|-----------------|
 | `emissions` | `emissions` | Calcul `nb_avis`, `has_summary` |
-| `episodes` | `episodes` | Direct |
+| `episodes` | `episodes` | Direct (+ `audio_rel_filename`) |
 | `livres` | `livres` | Ajout `auteur_nom` (jointure auteurs) |
 | `auteurs` | `auteurs` | Direct |
 | `critiques` | `critiques` | Ajout `nb_avis` (précalculé) |
 | `avis` | `avis` | Conversion String IDs, dénormalisation noms |
 | `avis_critiques` | `avis_critiques` | Conversion `metadata_source` → colonnes |
+| `passages` | `passages` | Sans livre ou supprimés exclus, `episode_oid` → `episode_id` |
 | Calculé | `palmares` | AVG(note) GROUP BY livre |
 | Calculé | `recommendations` | SVD sur matrice avis |
 | Calculé | `search_index` | FTS5 sur tous les textes |

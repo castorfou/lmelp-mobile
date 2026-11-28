@@ -1,18 +1,23 @@
 package com.lmelp.mobile.data.repository
 
 import com.lmelp.mobile.data.db.LivresDao
+import com.lmelp.mobile.data.db.PassagesDao
 import com.lmelp.mobile.data.model.AvisParEmissionUi
 import com.lmelp.mobile.data.model.AvisUi
 import com.lmelp.mobile.data.model.LivreDetailUi
+import com.lmelp.mobile.data.model.toUi
 
 class LivresRepository(
     private val livresDao: LivresDao,
-    private val palmaresRepository: PalmaresRepository? = null
+    private val palmaresRepository: PalmaresRepository? = null,
+    private val passagesDao: PassagesDao? = null
 ) {
 
     suspend fun getLivreDetail(livreId: String): LivreDetailUi? {
         val livre = livresDao.getLivreAvecCalibreById(livreId) ?: return null
         val rows = livresDao.getAvisAvecEmissionByLivre(livreId)
+        val passagesParEmission = passagesDao?.getPassagesAvecEmissionByLivre(livreId).orEmpty()
+            .associate { it.emissionId to it.passage.toUi() }
 
         val noteMoyenne = rows.mapNotNull { it.avis.note }
             .takeIf { it.isNotEmpty() }
@@ -27,6 +32,7 @@ class LivresRepository(
                 val first = groupRows.first()
                 AvisParEmissionUi(
                     emissionId = emissionId,
+                    passage = passagesParEmission[emissionId],
                     emissionTitre = first.emissionTitre,
                     emissionDate = first.emissionDate,
                     avis = groupRows

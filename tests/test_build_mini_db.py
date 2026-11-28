@@ -26,7 +26,7 @@ def _make_source_db(tmp_path: Path, nb_emissions: int = 5) -> Path:
         ep_id, em_id, livre_id, avis_id = f"ep{i}", f"em{i}", f"l{i}", f"a{i}"
         date = f"2020-01-{i + 1:02d}T00:00:00Z"
         con.execute(
-            "INSERT INTO episodes VALUES (?, ?, ?, ?, ?, ?, 0)",
+            "INSERT INTO episodes VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
             (
                 ep_id,
                 f"Titre épisode {i}",
@@ -34,6 +34,7 @@ def _make_source_db(tmp_path: Path, nb_emissions: int = 5) -> Path:
                 f"Description {i}",
                 f"https://url/{i}",
                 3600,
+                f"2020/{ep_id}.mp3",
             ),
         )
         con.execute(
@@ -74,6 +75,10 @@ def _make_source_db(tmp_path: Path, nb_emissions: int = 5) -> Path:
                 "critique",
                 date,
             ),
+        )
+        con.execute(
+            "INSERT INTO passages VALUES (?, ?, ?, ?, ?)",
+            (ep_id, livre_id, 1000 * i, 1000 * i + 60000, "auto"),
         )
         con.execute(
             "INSERT INTO avis_critiques VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -161,6 +166,23 @@ class TestTablesLiees:
         con = sqlite3.connect(dest)
         count = con.execute("SELECT COUNT(*) FROM avis_critiques").fetchone()[0]
         assert count == 3
+
+    def test_passages_et_audio_filtres_sur_emissions_gardees(self, tmp_path):
+        """Issue #197 : la mini-DB garde les Passages et l'audio de ses émissions."""
+        source = _make_source_db(tmp_path, nb_emissions=5)
+        dest = tmp_path / "mini.db"
+        script.build_mini_db(source, dest, nb_emissions=3)
+
+        con = sqlite3.connect(dest)
+        passages = con.execute(
+            "SELECT episode_id, livre_id FROM passages ORDER BY episode_id"
+        ).fetchall()
+        audios = con.execute(
+            "SELECT audio_rel_filename FROM episodes ORDER BY id"
+        ).fetchall()
+        con.close()
+        assert passages == [("ep0", "l0"), ("ep1", "l1"), ("ep2", "l2")]
+        assert audios == [("2020/ep0.mp3",), ("2020/ep1.mp3",), ("2020/ep2.mp3",)]
 
 
 class TestTablesRecalculees:

@@ -147,8 +147,9 @@ def test_schema_contient_la_colonne_cover():
     assert columns.get("cover") == "BLOB"
 
 
-def test_room_version_9():
-    assert script.ROOM_VERSION == 9
+def test_room_version_au_moins_9():
+    """La colonne cover est apparue au schéma 9."""
+    assert script.ROOM_VERSION >= 9
 
 
 def _onkindle_cover(con: sqlite3.Connection, titre: str) -> bytes | None:

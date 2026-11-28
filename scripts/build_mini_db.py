@@ -102,6 +102,18 @@ def build_mini_db(source_path: Path, dest_path: Path, nb_emissions: int) -> None
     )
     dest.execute(
         f"""
+        INSERT INTO passages
+        SELECT * FROM src.passages WHERE episode_id IN (
+            SELECT episode_id FROM src.emissions WHERE id IN ({placeholders})
+        )
+        AND livre_id IN (
+            SELECT livre_id FROM src.emission_livres WHERE emission_id IN ({placeholders})
+        )
+        """,
+        emission_ids + emission_ids,
+    )
+    dest.execute(
+        f"""
         INSERT INTO avis_critiques
         SELECT * FROM src.avis_critiques WHERE emission_id IN ({placeholders})
         """,

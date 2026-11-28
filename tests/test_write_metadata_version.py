@@ -22,7 +22,9 @@ def _make_db() -> sqlite3.Connection:
     con = sqlite3.connect(":memory:")
     cur = con.cursor()
     cur.executescript(script.SCHEMA_SQL)
-    cur.execute("INSERT INTO episodes VALUES ('ep1','Titre',NULL,NULL,NULL,NULL,0)")
+    cur.execute(
+        "INSERT INTO episodes VALUES ('ep1','Titre',NULL,NULL,NULL,NULL,0,NULL)"
+    )
     con.commit()
     return con
 
