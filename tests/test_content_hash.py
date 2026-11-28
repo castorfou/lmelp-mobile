@@ -25,7 +25,9 @@ def _make_db() -> sqlite3.Connection:
 
 
 def _insert_base_content(cur: sqlite3.Cursor) -> None:
-    cur.execute("INSERT INTO episodes VALUES ('ep1','Titre',NULL,NULL,NULL,NULL,0)")
+    cur.execute(
+        "INSERT INTO episodes VALUES ('ep1','Titre',NULL,NULL,NULL,NULL,0,NULL)"
+    )
     cur.execute(
         "INSERT INTO emissions VALUES ('em1','ep1','2026-08-23',NULL,NULL,0,0,NULL,NULL)"
     )

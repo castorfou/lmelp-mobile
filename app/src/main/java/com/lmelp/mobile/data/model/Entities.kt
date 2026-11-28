@@ -14,7 +14,9 @@ data class EpisodeEntity(
     val description: String?,
     val url: String?,
     val duree: Int?,
-    @ColumnInfo(defaultValue = "0") val masked: Int = 0
+    @ColumnInfo(defaultValue = "0") val masked: Int = 0,
+    /** Chemin relatif de l'audio intégral sur lmelp-streaming, jamais une URL (issue #197). */
+    @ColumnInfo(name = "audio_rel_filename") val audioRelFilename: String? = null
 )
 
 @Entity(
@@ -160,6 +162,28 @@ data class AvisCritiquesEntity(
 data class EmissionLivreEntity(
     @ColumnInfo(name = "emission_id") val emissionId: String,
     @ColumnInfo(name = "livre_id") val livreId: String
+)
+
+/**
+ * Passage : portion de l'audio d'un épisode où les critiques parlent d'un livre
+ * (issue #197, contrat #195). Au plus un par livre et par épisode ; bornes en ms
+ * dans l'audio intégral de l'épisode.
+ */
+@Entity(
+    tableName = "passages",
+    primaryKeys = ["episode_id", "livre_id"],
+    foreignKeys = [
+        ForeignKey(entity = EpisodeEntity::class, parentColumns = ["id"], childColumns = ["episode_id"]),
+        ForeignKey(entity = LivreEntity::class, parentColumns = ["id"], childColumns = ["livre_id"])
+    ],
+    indices = [Index("livre_id")]
+)
+data class PassageEntity(
+    @ColumnInfo(name = "episode_id") val episodeId: String,
+    @ColumnInfo(name = "livre_id") val livreId: String,
+    @ColumnInfo(name = "debut_ms") val debutMs: Long,
+    @ColumnInfo(name = "fin_ms") val finMs: Long,
+    val origine: String?
 )
 
 @Entity(tableName = "onkindle")

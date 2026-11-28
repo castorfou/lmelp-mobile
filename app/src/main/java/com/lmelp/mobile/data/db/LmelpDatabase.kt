@@ -17,6 +17,7 @@ import com.lmelp.mobile.data.model.EpisodeEntity
 import com.lmelp.mobile.data.model.LivreEntity
 import com.lmelp.mobile.data.model.OnKindleEntity
 import com.lmelp.mobile.data.model.PalmaresEntity
+import com.lmelp.mobile.data.model.PassageEntity
 import com.lmelp.mobile.data.model.RecommendationEntity
 
 @Database(
@@ -34,8 +35,9 @@ import com.lmelp.mobile.data.model.RecommendationEntity
         DbMetadataEntity::class,
         OnKindleEntity::class,
         CalibreHorsMasqueEntity::class,
+        PassageEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class LmelpDatabase : RoomDatabase() {
@@ -52,6 +54,7 @@ abstract class LmelpDatabase : RoomDatabase() {
     abstract fun auteursDao(): AuteursDao
     abstract fun onKindleDao(): OnKindleDao
     abstract fun calibreHorsMasqueDao(): CalibreHorsMasqueDao
+    abstract fun passagesDao(): PassagesDao
 
     companion object {
         @Volatile

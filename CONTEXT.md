@@ -34,3 +34,7 @@ _Avoid_ : version des données, version de la base
 **Schéma** :
 Numéro de structure de la base de données embarquée. Un export n'est compatible qu'avec les appli du même schéma.
 _Avoid_ : version de la base, user_version
+
+**Passage** :
+Portion de l'audio intégral d'une émission où les critiques parlent d'un livre, bornée en millisecondes. Au plus un par livre et par émission. Découpé par back-office-lmelp, servi par lmelp-streaming derrière la clé d'écoute (contrat #195).
+_Avoid_ : extrait, segment (un Segment est une unité de la transcription, côté back-office)

@@ -32,8 +32,19 @@ data class LivreUi(
     val urlCover: String? = null,
     val calibreInLibrary: Boolean = false,
     val calibreLu: Boolean = false,
-    val calibreRating: Double? = null
+    val calibreRating: Double? = null,
+    val passage: PassageUi? = null
 )
+
+/** Passage écoutable d'un livre dans une émission (issue #197). */
+data class PassageUi(
+    val episodeId: String,
+    val livreId: String,
+    val debutMs: Long,
+    val finMs: Long
+) {
+    val dureeMs: Long get() = finMs - debutMs
+}
 
 data class AvisUi(
     val id: String,
@@ -48,7 +59,8 @@ data class AvisParEmissionUi(
     val emissionId: String,
     val emissionTitre: String?,
     val emissionDate: String?,
-    val avis: List<AvisUi>
+    val avis: List<AvisUi>,
+    val passage: PassageUi? = null
 )
 
 data class LivreDetailUi(
@@ -280,3 +292,5 @@ sealed class AppUpdateState {
     data class Installing(val release: AppRelease) : AppUpdateState()
     data class Error(val release: AppRelease, val message: String) : AppUpdateState()
 }
+
+fun PassageEntity.toUi() = PassageUi(episodeId = episodeId, livreId = livreId, debutMs = debutMs, finMs = finMs)

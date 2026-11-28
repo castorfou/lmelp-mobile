@@ -77,11 +77,12 @@ class LmelpApp : Application() {
             database.emissionsDao(),
             database.episodesDao(),
             database.livresDao(),
-            database.avisCritiquesDao()
+            database.avisCritiquesDao(),
+            database.passagesDao()
         )
     }
     val palmaresRepository by lazy { PalmaresRepository(database.palmaresDao(), database.calibreHorsMasqueDao()) }
-    val livresRepository by lazy { LivresRepository(database.livresDao(), palmaresRepository) }
+    val livresRepository by lazy { LivresRepository(database.livresDao(), palmaresRepository, database.passagesDao()) }
     val critiquesRepository by lazy { CritiquesRepository(database.critiquesDao()) }
     val recommendationsRepository by lazy { RecommendationsRepository(database.recommendationsDao()) }
     val searchRepository by lazy { SearchRepository(database.searchDao()) }

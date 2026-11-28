@@ -42,7 +42,8 @@ MONGO_DB = "masque_et_la_plume"
 # v7 : ajout date_debut_lecture dans palmares et calibre_hors_masque (issue #100)
 # v8 : ajout en_cours_lecture dans onkindle (issue #131)
 # v9 : ajout cover (vignette JPEG) dans calibre_hors_masque et onkindle (issue #145)
-ROOM_VERSION = 9
+# v10 : ajout passages et episodes.audio_rel_filename (issue #197)
+ROOM_VERSION = 10
 
 _LMELP_DATABASE_KT = (
     Path(__file__).parent.parent
@@ -105,7 +106,8 @@ CREATE TABLE IF NOT EXISTS episodes (
     description TEXT,
     url         TEXT,
     duree       INTEGER,
-    masked      INTEGER NOT NULL DEFAULT 0
+    masked      INTEGER NOT NULL DEFAULT 0,
+    audio_rel_filename TEXT
 );
 
 CREATE TABLE IF NOT EXISTS emissions (
@@ -227,6 +229,19 @@ CREATE TABLE IF NOT EXISTS db_metadata (
 -- Index required by Room @Index annotation on EmissionLivreEntity
 CREATE INDEX IF NOT EXISTS index_emission_livres_livre_id ON emission_livres(livre_id);
 
+CREATE TABLE IF NOT EXISTS passages (
+    episode_id TEXT NOT NULL,
+    livre_id   TEXT NOT NULL,
+    debut_ms   INTEGER NOT NULL,
+    fin_ms     INTEGER NOT NULL,
+    origine    TEXT,
+    PRIMARY KEY (episode_id, livre_id),
+    FOREIGN KEY (episode_id) REFERENCES episodes(id),
+    FOREIGN KEY (livre_id)   REFERENCES livres(id)
+);
+
+CREATE INDEX IF NOT EXISTS index_passages_livre_id ON passages(livre_id);
+
 CREATE TABLE IF NOT EXISTS onkindle (
     livre_id        TEXT NOT NULL PRIMARY KEY,
     titre           TEXT NOT NULL,
@@ -270,10 +285,11 @@ def export_episodes(mongo_db: Any, cur: sqlite3.Cursor) -> None:
             ep.get("episode_page_url") or ep.get("url"),
             ep.get("duree"),
             1 if ep.get("masked") else 0,
+            ep.get("audio_rel_filename"),
         )
         for ep in episodes
     ]
-    cur.executemany("INSERT OR REPLACE INTO episodes VALUES (?,?,?,?,?,?,?)", rows)
+    cur.executemany("INSERT OR REPLACE INTO episodes VALUES (?,?,?,?,?,?,?,?)", rows)
     logger.info(f"  → {len(rows)} episodes")
 
 
@@ -459,6 +475,49 @@ def export_avis(
     logger.info(
         f"  → {len(rows)} avis, {len(emission_livres_pairs)} emission-livre pairs"
     )
+
+
+def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
+    """Exporte les Passages : portion de l'audio d'un épisode consacrée à un livre.
+
+    Seuls les Passages rattachés à un livre et non supprimés sont exportés (un
+    Passage sans livre attend une validation dans le back-office). Clé naturelle
+    (episode_id, livre_id) : l'_id MongoDB n'est pas stable, le back-office
+    recalcule les Passages d'un épisode à chaque écriture. Les orphelins et les
+    bornes manquantes ou inversées sont ignorés avec un WARNING, comme les avis
+    (issue #127) : un document incohérent ne bloque pas l'export. Contrat : #195.
+    """
+    logger.info("Exporting passages...")
+    valid_episode_ids = {row[0] for row in cur.execute("SELECT id FROM episodes")}
+    valid_livre_ids = {row[0] for row in cur.execute("SELECT id FROM livres")}
+
+    rows = []
+    skipped = 0
+    for p in mongo_db.passages.find({}):
+        if p.get("supprime") or not p.get("livre_oid"):
+            continue
+        episode_id = str_id(p.get("episode_oid", ""))
+        livre_id = str_id(p["livre_oid"])
+        debut_ms, fin_ms = p.get("debut_ms"), p.get("fin_ms")
+        if episode_id not in valid_episode_ids or livre_id not in valid_livre_ids:
+            raison = "orphelin"
+        elif debut_ms is None or fin_ms is None or fin_ms <= debut_ms:
+            raison = f"bornes invalides ({debut_ms!r}, {fin_ms!r})"
+        else:
+            rows.append(
+                (episode_id, livre_id, int(debut_ms), int(fin_ms), p.get("origine"))
+            )
+            continue
+        logger.warning(
+            f"  Passage ignoré, {raison}: episode_oid={episode_id!r}, "
+            f"livre_oid={livre_id!r}"
+        )
+        skipped += 1
+
+    cur.executemany("INSERT OR REPLACE INTO passages VALUES (?,?,?,?,?)", rows)
+    if skipped:
+        logger.warning(f"  → {skipped} passages ignorés")
+    logger.info(f"  → {len(rows)} passages")
 
 
 def export_avis_critiques(
@@ -1467,6 +1526,7 @@ _CONTENT_HASH_TABLES = [
     "recommendations",
     "onkindle",
     "calibre_hors_masque",
+    "passages",
 ]
 
 
@@ -1562,6 +1622,7 @@ def verify_database(db_path: Path) -> None:
         "avis_critiques",
         "onkindle",
         "calibre_hors_masque",
+        "passages",
     ]
 
     click.echo(f"\n{'=' * 50}")
@@ -1710,6 +1771,7 @@ def main(
     episode_to_emission = export_emissions(mongo_db, cur)
     export_avis(mongo_db, cur, episode_to_emission, critique_noms)
     export_avis_critiques(mongo_db, cur, episode_to_emission)
+    export_passages(mongo_db, cur)
 
     # Precalculations
     compute_palmares(cur)

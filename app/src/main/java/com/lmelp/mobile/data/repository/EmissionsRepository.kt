@@ -4,16 +4,19 @@ import com.lmelp.mobile.data.db.AvisCritiquesDao
 import com.lmelp.mobile.data.db.EmissionsDao
 import com.lmelp.mobile.data.db.EpisodesDao
 import com.lmelp.mobile.data.db.LivresDao
+import com.lmelp.mobile.data.db.PassagesDao
 import com.lmelp.mobile.data.model.AvisUi
 import com.lmelp.mobile.data.model.EmissionDetailUi
 import com.lmelp.mobile.data.model.EmissionUi
 import com.lmelp.mobile.data.model.LivreUi
+import com.lmelp.mobile.data.model.toUi
 
 class EmissionsRepository(
     private val emissionsDao: EmissionsDao,
     private val episodesDao: EpisodesDao,
     private val livresDao: LivresDao,
-    private val avisCritiquesDao: AvisCritiquesDao
+    private val avisCritiquesDao: AvisCritiquesDao,
+    private val passagesDao: PassagesDao? = null
 ) {
 
     suspend fun getAllEmissions(): List<EmissionUi> {
@@ -41,6 +44,8 @@ class EmissionsRepository(
         val episode = episodesDao.getEpisodeById(emission.episodeId)
         val notesMap = livresDao.getNotesParLivreForEmission(emissionId)
             .associate { it.livreId to Pair(it.avgNote, it.section) }
+        val passagesParLivre = passagesDao?.getPassagesByEpisode(emission.episodeId).orEmpty()
+            .associate { it.livreId to it.toUi() }
         val livres = livresDao.getLivresAvecCalibreByEmission(emissionId).map {
             val (note, section) = notesMap[it.id] ?: Pair(null, null)
             LivreUi(
@@ -49,7 +54,8 @@ class EmissionsRepository(
                 urlCover = it.urlCover,
                 calibreInLibrary = it.calibreInLibrary == 1,
                 calibreLu = it.calibreLu == 1,
-                calibreRating = it.calibreRating
+                calibreRating = it.calibreRating,
+                passage = passagesParLivre[it.id]
             )
         }
         val avisCritiques = avisCritiquesDao.getByEmissionId(emissionId)

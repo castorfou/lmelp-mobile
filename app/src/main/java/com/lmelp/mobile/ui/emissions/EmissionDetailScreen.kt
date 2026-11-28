@@ -39,6 +39,7 @@ import com.lmelp.mobile.ui.components.CalibreBadge
 import com.lmelp.mobile.ui.components.ErrorMessage
 import com.lmelp.mobile.ui.components.LoadingIndicator
 import com.lmelp.mobile.ui.components.NoteBadge
+import com.lmelp.mobile.ui.components.PassageIndicator
 import com.lmelp.mobile.viewmodel.EmissionsViewModel
 
 private val IconProgramme: ImageVector = ImageVector.Builder(
@@ -216,6 +217,7 @@ fun LivreCard(livre: LivreUi, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            livre.passage?.let { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
         }
         Column(horizontalAlignment = Alignment.End) {
             livre.noteMoyenne?.let { NoteBadge(note = it) }
