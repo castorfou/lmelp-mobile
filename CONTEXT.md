@@ -38,3 +38,7 @@ _Avoid_ : version de la base, user_version
 **Passage** :
 Portion de l'audio intégral d'une émission où les critiques parlent d'un livre, bornée en millisecondes. Au plus un par livre et par émission. Découpé par back-office-lmelp, servi par lmelp-streaming derrière la clé d'écoute (contrat #195).
 _Avoid_ : extrait, segment (un Segment est une unité de la transcription, côté back-office)
+
+**Clé d'écoute** :
+Adresse publique de lmelp-streaming et clé, partagées par tous les auditeurs, qui ouvrent l'écoute des Passages. Remise par le QR code `lmelp://ecoute?base=…&cle=…` de la page « Configuration mobile » de lmelp, ou saisie à la main ; gardée sur le téléphone, invalidable à tout moment depuis lmelp.
+_Avoid_ : token, mot de passe

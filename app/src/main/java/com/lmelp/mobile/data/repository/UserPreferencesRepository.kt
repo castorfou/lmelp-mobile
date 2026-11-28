@@ -5,8 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lmelp.mobile.data.ecoute.CleEcoute
+import com.lmelp.mobile.data.ecoute.CleEcouteStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -27,50 +30,76 @@ interface PinnedReadingStorage {
     suspend fun clearAutoPinDismissed(livreId: String)
 }
 
-class UserPreferencesRepository(private val context: Context) : PinnedReadingStorage {
+class UserPreferencesRepository(
+    private val dataStore: DataStore<Preferences>
+) : PinnedReadingStorage, CleEcouteStorage {
+
+    constructor(context: Context) : this(context.dataStore)
 
     private val SHOW_HORS_MASQUE = booleanPreferencesKey("show_hors_masque")
     private val PINNED_READING = stringSetPreferencesKey("pinned_reading")
     private val AUTO_PIN_DISMISSED = stringSetPreferencesKey("auto_pin_dismissed")
+    private val ECOUTE_BASE = stringPreferencesKey("ecoute_base")
+    private val ECOUTE_CLE = stringPreferencesKey("ecoute_cle")
 
-    val showHorsMasque: Flow<Boolean> = context.dataStore.data
+    val showHorsMasque: Flow<Boolean> = dataStore.data
         .map { prefs -> prefs[SHOW_HORS_MASQUE] ?: true }
 
-    override val pinnedReading: Flow<Set<String>> = context.dataStore.data
+    override val pinnedReading: Flow<Set<String>> = dataStore.data
         .map { prefs -> prefs[PINNED_READING] ?: emptySet() }
 
-    override val autoPinDismissed: Flow<Set<String>> = context.dataStore.data
+    override val autoPinDismissed: Flow<Set<String>> = dataStore.data
         .map { prefs -> prefs[AUTO_PIN_DISMISSED] ?: emptySet() }
 
+    override val cleEcoute: Flow<CleEcoute?> = dataStore.data.map { prefs ->
+        val base = prefs[ECOUTE_BASE]
+        val cle = prefs[ECOUTE_CLE]
+        if (base != null && cle != null) CleEcoute(base, cle) else null
+    }
+
+    override suspend fun enregistrerCleEcoute(cleEcoute: CleEcoute) {
+        dataStore.edit { prefs ->
+            prefs[ECOUTE_BASE] = cleEcoute.base
+            prefs[ECOUTE_CLE] = cleEcoute.cle
+        }
+    }
+
+    override suspend fun oublierCleEcoute() {
+        dataStore.edit { prefs ->
+            prefs.remove(ECOUTE_BASE)
+            prefs.remove(ECOUTE_CLE)
+        }
+    }
+
     suspend fun setShowHorsMasque(show: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[SHOW_HORS_MASQUE] = show
         }
     }
 
     override suspend fun togglePinnedReading(livreId: String) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[PINNED_READING] ?: emptySet()
             prefs[PINNED_READING] = if (livreId in current) current - livreId else current + livreId
         }
     }
 
     override suspend fun removePinned(livreId: String) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[PINNED_READING] ?: emptySet()
             prefs[PINNED_READING] = current - livreId
         }
     }
 
     override suspend fun dismissAutoPin(livreId: String) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[AUTO_PIN_DISMISSED] ?: emptySet()
             prefs[AUTO_PIN_DISMISSED] = current + livreId
         }
     }
 
     override suspend fun clearAutoPinDismissed(livreId: String) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[AUTO_PIN_DISMISSED] ?: emptySet()
             prefs[AUTO_PIN_DISMISSED] = current - livreId
         }
