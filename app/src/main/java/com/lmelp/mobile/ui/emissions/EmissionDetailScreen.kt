@@ -40,6 +40,9 @@ import com.lmelp.mobile.ui.components.ErrorMessage
 import com.lmelp.mobile.ui.components.LoadingIndicator
 import com.lmelp.mobile.ui.components.NoteBadge
 import com.lmelp.mobile.ui.components.PassageIndicator
+import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.passageEcoute
+import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
 import com.lmelp.mobile.viewmodel.EmissionsViewModel
 
 private val IconProgramme: ImageVector = ImageVector.Builder(
@@ -89,7 +92,9 @@ fun EmissionDetailScreen(
     emissionId: String,
     repository: EmissionsRepository,
     onLivreClick: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
+    onEcouterPassage: ((PassageEcoute) -> Unit)? = null
 ) {
     val viewModel: EmissionsViewModel = viewModel(factory = EmissionsViewModel.Factory(repository))
     val uiState by viewModel.detailState.collectAsStateWithLifecycle()
@@ -122,6 +127,7 @@ fun EmissionDetailScreen(
             uiState.emission != null -> EmissionDetailContent(
                 emission = uiState.emission!!,
                 onLivreClick = onLivreClick,
+                onEcouterPassage = onEcouterPassage,
                 modifier = Modifier.padding(padding)
             )
         }
@@ -132,8 +138,15 @@ fun EmissionDetailScreen(
 fun EmissionDetailContent(
     emission: EmissionDetailUi,
     onLivreClick: (String) -> Unit,
+    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    fun ecouter(livre: LivreUi): (() -> Unit)? {
+        val lancer = onEcouterPassage ?: return null
+        val passage = livre.passage?.let { passageEcoute(it, livre.titre, emission.titre) } ?: return null
+        return { lancer(passage) }
+    }
+
     Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(text = formatDateLong(emission.date), style = MaterialTheme.typography.bodyMedium)
 
@@ -166,7 +179,7 @@ fun EmissionDetailContent(
                 Text("Au programme", style = MaterialTheme.typography.titleMedium)
             }
             livresProgramme.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) })
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre))
             }
         }
         if (livresCoupDeCoeur.isNotEmpty()) {
@@ -181,27 +194,28 @@ fun EmissionDetailContent(
                 Text("Coups de cœur", style = MaterialTheme.typography.titleMedium)
             }
             livresCoupDeCoeur.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) })
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre))
             }
         }
         if (autresLivres.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             Text("Livres discutés", style = MaterialTheme.typography.titleMedium)
             autresLivres.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) })
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre))
             }
         }
     }
 }
 
 @Composable
-fun LivreCard(livre: LivreUi, onClick: () -> Unit) {
+fun LivreCard(livre: LivreUi, onClick: () -> Unit, onEcouter: (() -> Unit)? = null) {
     BookListCard(
         urlCover = livre.urlCover,
         modifier = Modifier
             .padding(vertical = 4.dp)
             .clickable(onClick = onClick)
     ) {
+        onEcouter?.let { BoutonEcouterPassage(onClick = it, modifier = Modifier.align(Alignment.CenterVertically)) }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = livre.titre,

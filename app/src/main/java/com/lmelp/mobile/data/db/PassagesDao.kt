@@ -9,7 +9,8 @@ import com.lmelp.mobile.data.model.PassageEntity
 /** Passage d'un livre, avec l'émission de son épisode (issue #197). */
 data class PassageAvecEmissionRow(
     @Embedded val passage: PassageEntity,
-    @ColumnInfo(name = "emission_id") val emissionId: String
+    @ColumnInfo(name = "emission_id") val emissionId: String,
+    @ColumnInfo(name = "audio_rel_filename") val audioRelFilename: String? = null
 )
 
 @Dao
@@ -19,8 +20,9 @@ interface PassagesDao {
     suspend fun getPassagesByEpisode(episodeId: String): List<PassageEntity>
 
     @Query("""
-        SELECT p.*, e.id AS emission_id FROM passages p
+        SELECT p.*, e.id AS emission_id, ep.audio_rel_filename AS audio_rel_filename FROM passages p
         JOIN emissions e ON e.episode_id = p.episode_id
+        JOIN episodes ep ON ep.id = p.episode_id
         WHERE p.livre_id = :livreId
     """)
     suspend fun getPassagesAvecEmissionByLivre(livreId: String): List<PassageAvecEmissionRow>

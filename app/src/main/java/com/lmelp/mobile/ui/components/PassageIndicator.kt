@@ -21,7 +21,7 @@ fun formatPassageLabel(dureeMs: Long): String {
     return if (minutes < 1) "Passage < 1 min" else "Passage $minutes min"
 }
 
-/** Indique qu'un livre a un Passage écoutable dans l'émission. Pas encore de lecture (#199). */
+/** Indique qu'un livre a un Passage écoutable dans l'émission ; lecture par le rond ▶ (#199). */
 @Composable
 fun PassageIndicator(passage: PassageUi, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {

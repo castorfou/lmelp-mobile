@@ -1,0 +1,185 @@
+package com.lmelp.mobile.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.lmelp.mobile.data.ecoute.CleEcoute
+import com.lmelp.mobile.data.ecoute.ErreurEcoute
+import com.lmelp.mobile.data.ecoute.EvenementLecteur
+import com.lmelp.mobile.data.ecoute.LecteurAudio
+import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.requetePassage
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+sealed interface EtatLecture {
+    data object Chargement : EtatLecture
+    data object Lecture : EtatLecture
+    data object Pause : EtatLecture
+    data object Termine : EtatLecture
+    data class Erreur(val message: String) : EtatLecture
+}
+
+/**
+ * État du lecteur fixé en bas d'écran (issue #199). [passage] null : lecteur caché.
+ * Le Passage courant et la position servent aussi au Passage suivant (#200) et au signalement (#202).
+ */
+data class LecteurUiState(
+    val passage: PassageEcoute? = null,
+    val etat: EtatLecture = EtatLecture.Chargement,
+    /** Position dans le Passage (0 = `debut_ms`). */
+    val positionMs: Long = 0,
+    /** Une clé d'écoute est enregistrée : les ronds ▶ des fiches s'affichent. */
+    val cleConfiguree: Boolean = false
+) {
+    /** Position dans l'audio intégral de l'épisode (`instant_ms` d'un signalement, #202). */
+    val instantMs: Long? get() = passage?.let { it.debutMs + positionMs }
+}
+
+const val MESSAGE_SANS_CLE = "Aucune clé d'écoute : scannez le QR code de lmelp (À propos)"
+private const val INTERVALLE_POSITION_MS = 500L
+
+/** Attentes avant de réessayer après un 429 (débit dépassé chez lmelp-streaming). */
+val DELAIS_REESSAI_DEBIT_MS: List<Long> = listOf(1_000L, 3_000L)
+
+/**
+ * Lecteur de Passage (issue #199), partagé à l'échelle de l'activité pour survivre à la
+ * navigation entre écrans. Seul ce ViewModel parle au [LecteurAudio].
+ */
+class LecteurPassageViewModel(
+    private val lecteur: LecteurAudio,
+    cleEcoute: Flow<CleEcoute?>,
+    private val delaisReessaiMs: List<Long> = DELAIS_REESSAI_DEBIT_MS
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(LecteurUiState())
+    val uiState: StateFlow<LecteurUiState> = _uiState.asStateFlow()
+
+    private var cle: CleEcoute? = null
+    private var reessaisFaits = 0
+    private var suiviPosition: Job? = null
+    private var reessai: Job? = null
+
+    init {
+        lecteur.definirEcouteur(::onEvenement)
+        viewModelScope.launch {
+            cleEcoute.collect { nouvelle ->
+                cle = nouvelle
+                _uiState.update { it.copy(cleConfiguree = nouvelle != null) }
+            }
+        }
+    }
+
+    fun ecouter(passage: PassageEcoute) {
+        _uiState.update { it.copy(passage = passage, positionMs = 0) }
+        lancer(passage, 0)
+    }
+
+    /** Bouton lecture/pause : relance aussi après une erreur ou la fin du Passage. */
+    fun basculerLecture() {
+        val etat = _uiState.value
+        val passage = etat.passage ?: return
+        when (etat.etat) {
+            EtatLecture.Lecture -> lecteur.pause()
+            EtatLecture.Pause -> lecteur.reprendre()
+            EtatLecture.Termine -> {
+                _uiState.update { it.copy(positionMs = 0) }
+                lancer(passage, 0)
+            }
+            is EtatLecture.Erreur -> lancer(passage, etat.positionMs)
+            EtatLecture.Chargement -> Unit
+        }
+    }
+
+    fun fermer() {
+        reessai?.cancel()
+        arreterSuivi()
+        lecteur.arreter()
+        _uiState.update { LecteurUiState(cleConfiguree = it.cleConfiguree) }
+    }
+
+    private fun lancer(passage: PassageEcoute, positionMs: Long) {
+        reessai?.cancel()
+        reessaisFaits = 0
+        val cleActuelle = cle
+        if (cleActuelle == null) {
+            _uiState.update { it.copy(etat = EtatLecture.Erreur(MESSAGE_SANS_CLE)) }
+            return
+        }
+        _uiState.update { it.copy(etat = EtatLecture.Chargement) }
+        lecteur.lire(requetePassage(passage, cleActuelle), positionMs)
+    }
+
+    private fun onEvenement(evenement: EvenementLecteur) {
+        if (_uiState.value.passage == null) return
+        when (evenement) {
+            EvenementLecteur.EnLecture -> {
+                _uiState.update { it.copy(etat = EtatLecture.Lecture) }
+                suivrePosition()
+            }
+            EvenementLecteur.EnPause -> {
+                arreterSuivi()
+                _uiState.update { it.copy(etat = EtatLecture.Pause, positionMs = lecteur.positionMs) }
+            }
+            EvenementLecteur.Chargement -> _uiState.update { it.copy(etat = EtatLecture.Chargement) }
+            EvenementLecteur.Termine -> {
+                arreterSuivi()
+                _uiState.update { it.copy(etat = EtatLecture.Termine, positionMs = it.passage?.dureeMs ?: 0) }
+            }
+            is EvenementLecteur.Erreur -> onErreur(evenement.erreur)
+        }
+    }
+
+    private fun onErreur(erreur: ErreurEcoute) {
+        arreterSuivi()
+        val position = lecteur.positionMs
+        val attente = delaisReessaiMs.getOrNull(reessaisFaits)
+        val passage = _uiState.value.passage
+        if (erreur == ErreurEcoute.DebitDepasse && attente != null && passage != null) {
+            reessaisFaits++
+            _uiState.update { it.copy(etat = EtatLecture.Chargement, positionMs = position) }
+            val cleActuelle = cle ?: return
+            reessai = viewModelScope.launch {
+                delay(attente)
+                lecteur.lire(requetePassage(passage, cleActuelle), position)
+            }
+            return
+        }
+        _uiState.update { it.copy(etat = EtatLecture.Erreur(erreur.message), positionMs = position) }
+    }
+
+    private fun suivrePosition() {
+        if (suiviPosition?.isActive == true) return
+        suiviPosition = viewModelScope.launch {
+            while (isActive) {
+                delay(INTERVALLE_POSITION_MS)
+                _uiState.update { it.copy(positionMs = lecteur.positionMs) }
+            }
+        }
+    }
+
+    private fun arreterSuivi() {
+        suiviPosition?.cancel()
+        suiviPosition = null
+    }
+
+    override fun onCleared() {
+        lecteur.liberer()
+    }
+
+    class Factory(
+        private val creerLecteur: () -> LecteurAudio,
+        private val cleEcoute: Flow<CleEcoute?>
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            LecteurPassageViewModel(creerLecteur(), cleEcoute) as T
+    }
+}

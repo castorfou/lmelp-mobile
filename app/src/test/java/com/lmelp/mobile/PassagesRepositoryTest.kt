@@ -57,7 +57,10 @@ class PassagesRepositoryTest {
             )
         )
         whenever(episodesDao.getEpisodeById("ep1")).thenReturn(
-            EpisodeEntity(id = "ep1", titre = "Ép", date = null, description = null, url = null, duree = null)
+            EpisodeEntity(
+                id = "ep1", titre = "Ép", date = null, description = null, url = null, duree = null,
+                audioRelFilename = "2026/ep1.m4a"
+            )
         )
         whenever(livresDao.getNotesParLivreForEmission(any())).thenReturn(emptyList())
         whenever(livresDao.getLivresAvecCalibreByEmission("e1")).thenReturn(listOf(livreRow("l1"), livreRow("l2")))
@@ -71,7 +74,13 @@ class PassagesRepositoryTest {
 
         val parLivre = detail.livres.associate { it.id to it.passage }
         assertNull(parLivre["l1"])
-        assertEquals(PassageUi(episodeId = "ep1", livreId = "l2", debutMs = 267_480, finMs = 934_740), parLivre["l2"])
+        assertEquals(
+            PassageUi(
+                episodeId = "ep1", livreId = "l2", debutMs = 267_480, finMs = 934_740,
+                audioRelFilename = "2026/ep1.m4a"
+            ),
+            parLivre["l2"]
+        )
     }
 
     @Test
@@ -86,7 +95,8 @@ class PassagesRepositoryTest {
             listOf(
                 PassageAvecEmissionRow(
                     PassageEntity(episodeId = "ep1", livreId = "l1", debutMs = 1_000, finMs = 61_000, origine = "corrige"),
-                    emissionId = "e1"
+                    emissionId = "e1",
+                    audioRelFilename = "2026/ep1.m4a"
                 )
             )
         )
@@ -94,7 +104,13 @@ class PassagesRepositoryTest {
         val detail = LivresRepository(livresDao, passagesDao = passagesDao).getLivreDetail("l1")!!
 
         val parEmission = detail.avisParEmission.associate { it.emissionId to it.passage }
-        assertEquals(PassageUi(episodeId = "ep1", livreId = "l1", debutMs = 1_000, finMs = 61_000), parEmission["e1"])
+        assertEquals(
+            PassageUi(
+                episodeId = "ep1", livreId = "l1", debutMs = 1_000, finMs = 61_000,
+                audioRelFilename = "2026/ep1.m4a"
+            ),
+            parEmission["e1"]
+        )
         assertNull(parEmission["e2"])
     }
 }

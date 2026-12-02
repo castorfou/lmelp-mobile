@@ -3,6 +3,8 @@ package com.lmelp.mobile
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -24,6 +26,7 @@ import com.lmelp.mobile.ui.palmares.PalmaresScreen
 import com.lmelp.mobile.ui.recommendations.RecommendationsScreen
 import com.lmelp.mobile.ui.search.SearchScreen
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
+import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 
 object Routes {
     const val HOME = "home"
@@ -50,9 +53,13 @@ fun LmelpNavHost(
     navController: NavHostController,
     app: LmelpApp,
     cleEcouteViewModel: CleEcouteViewModel,
+    lecteurViewModel: LecteurPassageViewModel,
     swipeDirection: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    // Sans clé d'écoute, pas de rond ▶ sur les fiches (issue #199)
+    val lecteurState by lecteurViewModel.uiState.collectAsStateWithLifecycle()
+    val onEcouterPassage = if (lecteurState.cleConfiguree) lecteurViewModel::ecouter else null
     val slideEnter = { slideInHorizontally { if (swipeDirection <= 0) it else -it } }
     val slideExit = { slideOutHorizontally { if (swipeDirection <= 0) -it else it } }
 
@@ -105,7 +112,8 @@ fun LmelpNavHost(
                 emissionId = emissionId,
                 repository = app.emissionsRepository,
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onEcouterPassage = onEcouterPassage
             )
         }
 
@@ -120,7 +128,8 @@ fun LmelpNavHost(
                 onBack = { navController.popBackStack() },
                 onEmissionClick = { navController.navigate(Routes.emissionDetail(it)) },
                 onAuteurClick = { navController.navigate(Routes.auteurDetail(it)) },
-                onCritiqueClick = { navController.navigate(Routes.critiqueDetail(it)) }
+                onCritiqueClick = { navController.navigate(Routes.critiqueDetail(it)) },
+                onEcouterPassage = onEcouterPassage
             )
         }
 

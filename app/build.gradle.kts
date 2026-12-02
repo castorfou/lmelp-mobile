@@ -167,6 +167,8 @@ dependencies {
     implementation(libs.androidx.car.app)
     implementation(libs.okhttp)
     implementation(libs.org.json)
+    // Lecture des Passages (issue #199), sans cache : pas de media3-datasource SimpleCache
+    implementation(libs.androidx.media3.exoplayer)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

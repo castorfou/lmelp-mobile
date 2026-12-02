@@ -1,0 +1,60 @@
+package com.lmelp.mobile.data.ecoute
+
+import com.lmelp.mobile.data.model.PassageUi
+import java.net.URLEncoder
+
+/**
+ * Passage à écouter (issue #199) : bornes dans l'audio intégral de l'épisode, chemin relatif
+ * de cet audio sur lmelp-streaming, et de quoi l'afficher dans le lecteur.
+ * `(episodeId, livreId)` identifie le Passage (clé naturelle, contrat #195).
+ */
+data class PassageEcoute(
+    val episodeId: String,
+    val livreId: String,
+    val debutMs: Long,
+    val finMs: Long,
+    val audioRelFilename: String,
+    val livreTitre: String,
+    val emissionTitre: String
+) {
+    val dureeMs: Long get() = finMs - debutMs
+}
+
+/**
+ * Passage d'une fiche livre ou émission, prêt à écouter. Null si le chemin de l'audio
+ * de l'épisode manque dans l'export : rien à demander à lmelp-streaming.
+ */
+fun passageEcoute(passage: PassageUi, livreTitre: String, emissionTitre: String): PassageEcoute? {
+    val audio = passage.audioRelFilename?.takeIf { it.isNotBlank() } ?: return null
+    return PassageEcoute(
+        episodeId = passage.episodeId, livreId = passage.livreId,
+        debutMs = passage.debutMs, finMs = passage.finMs,
+        audioRelFilename = audio, livreTitre = livreTitre, emissionTitre = emissionTitre
+    )
+}
+
+/** Ce que le lecteur demande à lmelp-streaming : l'audio intégral, lu de [debutMs] à [finMs]. */
+data class RequetePassage(
+    val url: String,
+    val enTetes: Map<String, String>,
+    val debutMs: Long,
+    val finMs: Long
+)
+
+/** En-tête de la clé d'écoute, préféré au paramètre `?cle=` (contrat #195). */
+const val EN_TETE_CLE_ECOUTE = "X-Lmelp-Cle"
+
+/**
+ * `<base>/audios/<audio_rel_filename>`, chaque segment du chemin encodé (espaces, `&`, `#`,
+ * accents), avec la clé en en-tête et les bornes du Passage, sans marge.
+ */
+fun requetePassage(passage: PassageEcoute, cle: CleEcoute): RequetePassage {
+    val chemin = passage.audioRelFilename.trimStart('/').split('/')
+        .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+    return RequetePassage(
+        url = "${cle.base.trimEnd('/')}/audios/$chemin",
+        enTetes = mapOf(EN_TETE_CLE_ECOUTE to cle.cle),
+        debutMs = passage.debutMs,
+        finMs = passage.finMs
+    )
+}

@@ -533,6 +533,10 @@ items(avisDuCritique, key = { it.livreId })   // un critique peut noter 2 fois l
 items(avisDuCritique, key = { it.avisId })
 ```
 
+### Lecture des Passages (issue #199, contrat #195)
+
+`LecteurPassageViewModel` (portée activité, survit à la navigation) est le seul à piloter le lecteur, via l'interface `LecteurAudio` (`data/ecoute/`), implémentée par `player/Media3LecteurAudio` (ExoPlayer, `ClippingConfiguration` sans marge, en-tête `X-Lmelp-Cle` par `DefaultHttpDataSource.Factory`, aucun cache). Son `LecteurUiState` porte le Passage courant, la position dans le Passage et `instantMs` (position dans l'épisode) : c'est là que se branchent le Passage suivant (#200), le `MediaSessionService` (#201) et le signalement (#202). `requetePassage` construit l'URL (segments encodés) ; `erreurEcouteDepuisCodeHttp` donne le message (403 rescanner, 503 réessayer plus tard, 429 réessayé deux fois, 404 audio indisponible). Sans clé d'écoute, pas de rond ▶ sur les fiches.
+
 ## Écosystème lmelp : schéma à tenir à jour
 
 [docs/ecosysteme.md](docs/ecosysteme.md) (issue #178) décrit qui alimente qui dans la stack lmelp (Radio France, Automatisch, back-office-lmelp, PGX, Babelio, Calibre, `lmelp-export`, lmelp-pap et ses sources (INA, Wayback Machine), releases GitHub, appli, ntfy) et ce qui déclenche chaque flux : schémas « Mise à jour des données » et « Mise à jour du code », plus le tableau des déclencheurs.

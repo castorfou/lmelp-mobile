@@ -1,0 +1,136 @@
+package com.lmelp.mobile.ui.lecteur
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.lmelp.mobile.viewmodel.EtatLecture
+import com.lmelp.mobile.viewmodel.LecteurUiState
+import java.util.Locale
+
+/** « 0:12 / 1:03 » : position dans le Passage et durée du Passage (issue #199). */
+fun formatPositionPassage(positionMs: Long, dureeMs: Long): String {
+    val position = positionMs.coerceIn(0, dureeMs.coerceAtLeast(0))
+    return "${minutesSecondes(position)} / ${minutesSecondes(dureeMs)}"
+}
+
+private fun minutesSecondes(ms: Long): String {
+    val secondes = ms / 1000
+    return "%d:%02d".format(Locale.ROOT, secondes / 60, secondes % 60)
+}
+
+/**
+ * Lecteur fixé en bas d'écran, au-dessus de la barre de navigation (issue #199) :
+ * titre du livre, émission (ou message d'erreur), lecture/pause, position, fermer.
+ */
+@Composable
+fun LecteurPassageBar(
+    state: LecteurUiState,
+    onBasculerLecture: () -> Unit,
+    onFermer: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val passage = state.passage ?: return
+    val dureeMs = passage.dureeMs.coerceAtLeast(1)
+    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 3.dp) {
+        Column {
+            LinearProgressIndicator(
+                progress = { (state.positionMs.toFloat() / dureeMs).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BoutonLecture(etat = state.etat, onClick = onBasculerLecture)
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    Text(
+                        text = passage.livreTitre,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val erreur = state.etat as? EtatLecture.Erreur
+                    Text(
+                        text = erreur?.message ?: passage.emissionTitre,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (erreur != null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (erreur != null) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = formatPositionPassage(state.positionMs, passage.dureeMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(onClick = onFermer) {
+                    Icon(Icons.Filled.Close, contentDescription = "Fermer le lecteur")
+                }
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun BoutonLecture(etat: EtatLecture, onClick: () -> Unit) {
+    if (etat == EtatLecture.Chargement) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
+        return
+    }
+    IconButton(onClick = onClick) {
+        when (etat) {
+            EtatLecture.Lecture -> Icon(Icons.Filled.Pause, contentDescription = "Pause")
+            EtatLecture.Pause -> Icon(Icons.Filled.PlayArrow, contentDescription = "Lecture")
+            else -> Icon(Icons.Filled.Replay, contentDescription = "Relancer le Passage")
+        }
+    }
+}
+
+/** Rond ▶ devant un livre ou une émission dont le Passage est écoutable (issue #199). */
+@Composable
+fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = "Écouter le Passage",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
