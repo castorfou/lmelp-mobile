@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Installation d'une nouvelle version de l'appli téléchargée depuis GitHub (issue #162). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Lecture des Passages en arrière-plan, notification média (issue #201). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 
     <uses-feature
         android:name="android.software.car.templates.host"
@@ -49,6 +52,16 @@
             <meta-data
                 android:name="androidx.car.app.minApiLevel"
                 android:value="1"/>
+        </service>
+
+        <!-- Lecture des Passages écran éteint : session Media3, notification, Bluetooth (issue #201). -->
+        <service
+            android:name=".player.LecturePassageService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+            </intent-filter>
         </service>
 
         <!-- Partage des APK de mise à jour (cacheDir/updates) avec l'installateur, issue #162. -->

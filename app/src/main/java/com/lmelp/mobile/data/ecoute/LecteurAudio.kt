@@ -13,8 +13,8 @@ sealed interface EvenementLecteur {
 
 /**
  * Lecteur audio d'un Passage, vu du ViewModel (issue #199). L'implémentation Media3
- * ([com.lmelp.mobile.player.Media3LecteurAudio]) traduit ces ordres pour un `Player` :
- * ExoPlayer aujourd'hui, `MediaController` d'un `MediaSessionService` demain (#201).
+ * ([com.lmelp.mobile.player.MediaControllerLecteurAudio]) traduit ces ordres pour le
+ * `MediaController` du `MediaSessionService` de lecture (#201).
  */
 interface LecteurAudio {
     /** Position de lecture dans le Passage (0 = `debut_ms`). */

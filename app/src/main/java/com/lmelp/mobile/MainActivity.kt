@@ -27,7 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lmelp.mobile.ui.about.CleEcouteDialogs
 import com.lmelp.mobile.ui.theme.LmelpTheme
-import com.lmelp.mobile.player.Media3LecteurAudio
+import com.lmelp.mobile.player.MediaControllerLecteurAudio
 import com.lmelp.mobile.ui.lecteur.LecteurPassageBar
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private val lecteurViewModel: LecteurPassageViewModel by viewModels {
         val app = application as LmelpApp
         LecteurPassageViewModel.Factory(
-            creerLecteur = { Media3LecteurAudio(app) },
+            creerLecteur = { MediaControllerLecteurAudio(app) },
             cleEcoute = app.userPreferencesRepository.cleEcoute
         )
     }
