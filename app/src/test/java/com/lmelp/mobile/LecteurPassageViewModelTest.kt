@@ -210,6 +210,55 @@ class LecteurPassageViewModelTest {
     }
 
     @Test
+    fun `fin du Passage, le suivant de l'emission est propose sans etre enchaine`() = runTest(dispatcher) {
+        val suivant = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000, livreTitre = "Le Suivant")
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(suivant, passage))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        advanceTimeBy(10_000)
+
+        assertEquals(suivant, vm.uiState.value.suivant)
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `ecouter le suivant lance sa lecture et propose celui d'apres`() = runTest(dispatcher) {
+        val deuxieme = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000)
+        val troisieme = passage.copy(livreId = "l3", debutMs = 2_800_000, finMs = 2_900_000)
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(passage, deuxieme, troisieme))
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        vm.ecouterSuivant()
+
+        assertEquals(deuxieme, vm.uiState.value.passage)
+        assertEquals(2_600_000L, lecteur.lectures.last().first.debutMs)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertEquals(troisieme, vm.uiState.value.suivant)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        vm.ecouterSuivant()
+        assertEquals(troisieme, vm.uiState.value.passage)
+        assertNull(vm.uiState.value.suivant)
+    }
+
+    @Test
+    fun `depuis la fiche livre, pas de Passage suivant`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertNull(vm.uiState.value.suivant)
+        vm.ecouterSuivant()
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
     fun `cle configuree connue du lecteur`() = runTest(dispatcher) {
         val vm = viewModel()
         runCurrent()
