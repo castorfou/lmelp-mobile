@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Issue d'un envoi de signalement (issue #202). [AReessayer] est le seul cas qu'une file
- * d'envoi (#203) doit garder pour plus tard : les autres sont définitifs.
+ * d'envoi (#203) doit garder pour plus tard : les autres sont définitifs. [EnFile] est rendu
+ * par [FileSignalements] à la place d'[AReessayer] : le signalement sera renvoyé plus tard.
  */
 sealed class ResultatSignalement(val message: String) {
     /** 201. */
@@ -31,6 +32,9 @@ sealed class ResultatSignalement(val message: String) {
 
     /** 404 : plus de Passage pour cet épisode et ce livre (recalculé dans le back-office). */
     data object PassageIntrouvable : ResultatSignalement("Ce Passage n'existe plus")
+
+    /** Pas envoyé maintenant, mais gardé dans la file d'envoi (issue #203). */
+    data object EnFile : ResultatSignalement("Signalement enregistré, il sera envoyé dès que possible")
 
     /** 429, 5xx ou réseau absent ([code] null) : réessayer plus tard. */
     data class AReessayer(val code: Int?) : ResultatSignalement(

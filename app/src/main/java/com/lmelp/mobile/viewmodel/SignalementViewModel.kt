@@ -34,19 +34,33 @@ data class SignalementUiState(
         get() = motif != null && !envoiEnCours && (resultat == null || resultat is ResultatSignalement.AReessayer)
 }
 
-/** Signalement d'un Passage mal découpé depuis le lecteur (issue #202). */
+/**
+ * Signalement d'un Passage mal découpé depuis le lecteur (issue #202). [api] est la file
+ * d'envoi (#203) en usage réel : sans réseau, le résultat est [ResultatSignalement.EnFile].
+ * [prendreMessageAbandon] donne, une fois, le message des signalements en file abandonnés
+ * depuis la dernière ouverture (400, 403, 404 au renvoi).
+ */
 class SignalementViewModel(
     private val api: SignalementApi,
-    cleEcoute: Flow<CleEcoute?>
+    cleEcoute: Flow<CleEcoute?>,
+    prendreMessageAbandon: suspend () -> String? = { null }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SignalementUiState())
     val uiState: StateFlow<SignalementUiState> = _uiState.asStateFlow()
 
+    private val _messageAbandon = MutableStateFlow<String?>(null)
+    val messageAbandon: StateFlow<String?> = _messageAbandon.asStateFlow()
+
     private var cle: CleEcoute? = null
 
     init {
         viewModelScope.launch { cleEcoute.collect { cle = it } }
+        viewModelScope.launch { _messageAbandon.value = prendreMessageAbandon() }
+    }
+
+    fun fermerMessageAbandon() {
+        _messageAbandon.value = null
     }
 
     /** [positionMs] : position dans le Passage (0 = `debut_ms`) au moment du clic. */
@@ -82,10 +96,11 @@ class SignalementViewModel(
 
     class Factory(
         private val api: SignalementApi,
-        private val cleEcoute: Flow<CleEcoute?>
+        private val cleEcoute: Flow<CleEcoute?>,
+        private val prendreMessageAbandon: suspend () -> String? = { null }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SignalementViewModel(api, cleEcoute) as T
+            SignalementViewModel(api, cleEcoute, prendreMessageAbandon) as T
     }
 }

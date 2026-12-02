@@ -126,6 +126,26 @@ class SignalementViewModelTest {
     }
 
     @Test
+    fun `a l'ouverture, le message des signalements abandonnes est affiche puis ferme`() = runTest(dispatcher) {
+        var appels = 0
+        val vm = SignalementViewModel(api, cleFlow, prendreMessageAbandon = {
+            appels++
+            "1 signalement en attente n'a pas pu être envoyé : Ce Passage n'existe plus"
+        })
+        runCurrent()
+        assertEquals(
+            "1 signalement en attente n'a pas pu être envoyé : Ce Passage n'existe plus",
+            vm.messageAbandon.value
+        )
+        vm.ouvrir(passage, 0)
+        vm.fermer()
+        assertEquals(1, appels)
+
+        vm.fermerMessageAbandon()
+        assertNull(vm.messageAbandon.value)
+    }
+
+    @Test
     fun `fermer cache le dialogue`() = runTest(dispatcher) {
         val vm = vm()
         vm.ouvrir(passage, 0)

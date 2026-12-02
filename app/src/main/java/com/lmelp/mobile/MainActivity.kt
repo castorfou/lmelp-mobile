@@ -32,7 +32,7 @@ import com.lmelp.mobile.ui.lecteur.LecteurPassageBar
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 import com.lmelp.mobile.viewmodel.SignalementViewModel
-import com.lmelp.mobile.data.ecoute.OkHttpSignalementApi
+import com.lmelp.mobile.ui.lecteur.SignalementAbandonDialog
 import com.lmelp.mobile.ui.lecteur.SignalementDialog
 
 class MainActivity : ComponentActivity() {
@@ -51,11 +51,13 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** Signalement d'un Passage mal découpé depuis le lecteur (issue #202). */
+    /** Signalement d'un Passage mal découpé (issue #202), mis en file sans réseau (issue #203). */
     private val signalementViewModel: SignalementViewModel by viewModels {
+        val app = application as LmelpApp
         SignalementViewModel.Factory(
-            api = OkHttpSignalementApi(),
-            cleEcoute = (application as LmelpApp).userPreferencesRepository.cleEcoute
+            api = app.fileSignalements,
+            cleEcoute = app.userPreferencesRepository.cleEcoute,
+            prendreMessageAbandon = { app.fileSignalements.prendreMessageAbandon() }
         )
     }
 
@@ -92,6 +94,11 @@ class MainActivity : ComponentActivity() {
                     onModifierCommentaire = signalementViewModel::modifierCommentaire,
                     onEnvoyer = signalementViewModel::envoyer,
                     onFermer = signalementViewModel::fermer
+                )
+                val messageAbandon by signalementViewModel.messageAbandon.collectAsStateWithLifecycle()
+                SignalementAbandonDialog(
+                    message = messageAbandon,
+                    onFermer = signalementViewModel::fermerMessageAbandon
                 )
                 CleEcouteDialogs(
                     state = cleEcouteState,

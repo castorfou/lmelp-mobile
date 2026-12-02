@@ -169,6 +169,8 @@ dependencies {
     implementation(libs.org.json)
     // Lecture des Passages (issue #199), sans cache : pas de media3-datasource SimpleCache
     implementation(libs.androidx.media3.exoplayer)
+    // Renvoi des signalements mis en file hors réseau (issue #203)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

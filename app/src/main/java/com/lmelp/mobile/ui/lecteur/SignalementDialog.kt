@@ -92,7 +92,7 @@ fun SignalementDialog(
                     Text(
                         text = resultat.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (resultat == ResultatSignalement.Envoye) MaterialTheme.colorScheme.primary
+                        color = if (resultat == ResultatSignalement.Envoye || resultat == ResultatSignalement.EnFile) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -111,5 +111,20 @@ fun SignalementDialog(
                 Text(if (termine) "Fermer" else "Annuler")
             }
         }
+    )
+}
+
+/**
+ * Signalements en file abandonnés depuis la dernière ouverture (issue #203) : réponse
+ * définitive au renvoi (400, 403, 404). Affiché une fois, si [message] n'est pas null.
+ */
+@Composable
+fun SignalementAbandonDialog(message: String?, onFermer: () -> Unit) {
+    if (message == null) return
+    AlertDialog(
+        onDismissRequest = onFermer,
+        title = { Text("Signalements non envoyés") },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = onFermer) { Text("OK") } }
     )
 }
