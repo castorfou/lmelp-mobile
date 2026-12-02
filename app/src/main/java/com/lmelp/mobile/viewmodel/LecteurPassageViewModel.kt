@@ -8,6 +8,7 @@ import com.lmelp.mobile.data.ecoute.ErreurEcoute
 import com.lmelp.mobile.data.ecoute.EvenementLecteur
 import com.lmelp.mobile.data.ecoute.LecteurAudio
 import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.passageSuivant
 import com.lmelp.mobile.data.ecoute.requetePassage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,7 +38,9 @@ data class LecteurUiState(
     /** Position dans le Passage (0 = `debut_ms`). */
     val positionMs: Long = 0,
     /** Une clé d'écoute est enregistrée : les ronds ▶ des fiches s'affichent. */
-    val cleConfiguree: Boolean = false
+    val cleConfiguree: Boolean = false,
+    /** Passage proposé à la fin du Passage courant (issue #200), null s'il n'y en a pas. */
+    val suivant: PassageEcoute? = null
 ) {
     /** Position dans l'audio intégral de l'épisode (`instant_ms` d'un signalement, #202). */
     val instantMs: Long? get() = passage?.let { it.debutMs + positionMs }
@@ -66,6 +69,8 @@ class LecteurPassageViewModel(
     private var reessaisFaits = 0
     private var suiviPosition: Job? = null
     private var reessai: Job? = null
+    /** Passages écoutables de l'émission en cours, d'où vient le Passage suivant (#200). */
+    private var passagesEmission: List<PassageEcoute> = emptyList()
 
     init {
         lecteur.definirEcouteur(::onEvenement)
@@ -77,8 +82,25 @@ class LecteurPassageViewModel(
         }
     }
 
-    fun ecouter(passage: PassageEcoute) {
-        _uiState.update { it.copy(passage = passage, positionMs = 0) }
+    /**
+     * [passagesEmission] : les Passages écoutables de l'émission (fiche émission), pour proposer
+     * le suivant à la fin (issue #200). Vide depuis la fiche livre : pas de suivant.
+     */
+    fun ecouter(passage: PassageEcoute, passagesEmission: List<PassageEcoute> = emptyList()) {
+        this.passagesEmission = passagesEmission
+        jouer(passage)
+    }
+
+    /** Bouton « Suivant : <titre> » : pas d'enchaînement automatique, l'auditeur choisit. */
+    fun ecouterSuivant() {
+        val suivant = _uiState.value.suivant ?: return
+        jouer(suivant)
+    }
+
+    private fun jouer(passage: PassageEcoute) {
+        _uiState.update {
+            it.copy(passage = passage, positionMs = 0, suivant = passageSuivant(passagesEmission, passage))
+        }
         lancer(passage, 0)
     }
 
@@ -102,6 +124,7 @@ class LecteurPassageViewModel(
         reessai?.cancel()
         arreterSuivi()
         lecteur.arreter()
+        passagesEmission = emptyList()
         _uiState.update { LecteurUiState(cleConfiguree = it.cleConfiguree) }
     }
 

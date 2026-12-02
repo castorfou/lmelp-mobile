@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
                                     state = lecteurState,
                                     onBasculerLecture = lecteurViewModel::basculerLecture,
                                     onFermer = lecteurViewModel::fermer,
+                                    onEcouterSuivant = lecteurViewModel::ecouterSuivant,
                                     onSignaler = {
                                         lecteurState.passage?.let { signalementViewModel.ouvrir(it, lecteurState.positionMs) }
                                     },
