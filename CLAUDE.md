@@ -91,7 +91,7 @@ Gradle 9.9.0, AGP 9.5.1, Kotlin 2.4.21, KSP 2.3.13, Room 2.8.5, JDK 17 (versions
 - **Plugin Compose = version Kotlin** (`version.ref = "kotlin"`) : c'est lui qui met KGP sur le classpath.
 - ⚠️ **KSP2 exige Room ≥ 2.7** : avec Room 2.6.1, les `*Dao_Impl.java` générés ne compilent pas (`name clash ... Continuation<? super T>`).
 - ⚠️ **Kotlin 2.4 refuse qu'une classe implémente sa propre interface imbriquée** (`class A : A.I`) : déclarer l'interface au niveau du fichier (cas de `PinnedReadingStorage`).
-- ⚠️ **Kotlin 2.4 plante à la compilation (`Backend Internal error ... has no continuation`)** si un paramètre à valeur par défaut suit un lambda `suspend` par défaut (`withRetry`, issue #202) : le placer avant.
+- ⚠️ **Kotlin 2.4.21 plante à la compilation (`Backend Internal error ... AddContinuationLowering`, visible seulement en build propre)** quand une lambda `suspend` littérale (`{ delay(it) }`) sert de valeur par défaut avec d'autres paramètres lambda (cas de `withRetry` + prédicat, issue #202) : la sortir dans une `private val` partagée (`defaultSleep` de `HttpRetry.kt`, points d'entrée `withRetry` / `withRetryIf`).
 - ⚠️ **Pas de `ProcessBuilder` dans les scripts Gradle** : lancer un process à la configuration est déprécié (erreur en Gradle 11). Passer par `providers.exec` (helper `gitOutput` de `app/build.gradle.kts`).
 
 ### Icône de lancement (issue #141)
