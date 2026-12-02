@@ -34,6 +34,8 @@ import com.lmelp.mobile.data.repository.MetadataRepository
 import com.lmelp.mobile.data.update.ApkInstallOutcome
 import com.lmelp.mobile.data.update.isPreviewVersion
 import com.lmelp.mobile.viewmodel.AboutViewModel
+import com.lmelp.mobile.viewmodel.CleEcouteUiState
+import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -99,8 +101,10 @@ fun AboutScreen(
     onRestartRequired: () -> Unit = {},
     appUpdateRepository: AppUpdateRepository? = null,
     installApk: (File) -> ApkInstallOutcome = { ApkInstallOutcome.NeedsPermission },
+    cleEcouteViewModel: CleEcouteViewModel? = null,
     modifier: Modifier = Modifier
 ) {
+    val cleEcouteState = cleEcouteViewModel?.uiState?.collectAsStateWithLifecycle()?.value
     val viewModel: AboutViewModel = viewModel(
         factory = AboutViewModel.Factory(repository, dataUpdateRepository, appUpdateRepository)
     )
@@ -132,6 +136,10 @@ fun AboutScreen(
         },
         appUpdateState = appUpdateState,
         onInstallAppUpdate = { viewModel.installAppUpdate(tempDir, installApk) },
+        cleEcouteState = cleEcouteState,
+        onEnregistrerCleEcoute = { base, cle -> cleEcouteViewModel?.enregistrerSaisie(base, cle) ?: false },
+        onOublierCleEcoute = { cleEcouteViewModel?.oublier() },
+        onAnnulerSaisieCleEcoute = { cleEcouteViewModel?.annulerSaisie() },
         modifier = modifier
     )
 }
@@ -148,6 +156,10 @@ fun AboutContent(
     onApplyUpdate: () -> Unit = {},
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onInstallAppUpdate: () -> Unit = {},
+    cleEcouteState: CleEcouteUiState? = null,
+    onEnregistrerCleEcoute: (String, String) -> Boolean = { _, _ -> false },
+    onOublierCleEcoute: () -> Unit = {},
+    onAnnulerSaisieCleEcoute: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sections = remember(historique, versionName) {
@@ -236,6 +248,18 @@ fun AboutContent(
                 Text(label)
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+        }
+
+        if (cleEcouteState != null) {
+            item {
+                CleEcouteSection(
+                    state = cleEcouteState,
+                    onEnregistrer = onEnregistrerCleEcoute,
+                    onOublier = onOublierCleEcoute,
+                    onAnnulerSaisie = onAnnulerSaisieCleEcoute
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            }
         }
 
         if (sections.isNotEmpty()) {

@@ -1,10 +1,12 @@
 package com.lmelp.mobile
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -18,16 +20,27 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.lmelp.mobile.ui.about.CleEcouteDialogs
 import com.lmelp.mobile.ui.theme.LmelpTheme
+import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 
 class MainActivity : ComponentActivity() {
+
+    /** Partagé entre le lien lmelp://ecoute reçu ici et l'écran À propos (issue #198). */
+    private val cleEcouteViewModel: CleEcouteViewModel by viewModels {
+        CleEcouteViewModel.Factory((application as LmelpApp).userPreferencesRepository)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val app = application as LmelpApp
+        // Pas à la recréation (rotation) : le lien a déjà été traité
+        if (savedInstanceState == null) traiterLien(intent)
 
         setContent {
             LmelpTheme {
@@ -44,6 +57,14 @@ class MainActivity : ComponentActivity() {
                 val routesWithoutBottomNav = setOf(Routes.HOME)
 
                 val swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() }
+
+                val cleEcouteState by cleEcouteViewModel.uiState.collectAsStateWithLifecycle()
+                CleEcouteDialogs(
+                    state = cleEcouteState,
+                    onConfirmer = cleEcouteViewModel::confirmerLien,
+                    onRefuser = cleEcouteViewModel::refuserLien,
+                    onFermerErreur = cleEcouteViewModel::fermerErreurLien
+                )
 
                 fun navigateBySwipe(direction: Int) {
                     val currentIndex = swipeRoutes.indexOf(currentRoute)
@@ -91,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     LmelpNavHost(
                         navController = navController,
                         app = app,
+                        cleEcouteViewModel = cleEcouteViewModel,
                         swipeDirection = swipeDirection,
                         modifier = Modifier
                             .padding(innerPadding)
@@ -117,5 +139,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Application déjà ouverte au premier plan (singleTop) : le lien arrive ici. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        traiterLien(intent)
+    }
+
+    private fun traiterLien(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        // Rouverte depuis les applis récentes : Android redonne le lien d'origine, déjà traité
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.dataString?.let(cleEcouteViewModel::onLienRecu)
     }
 }

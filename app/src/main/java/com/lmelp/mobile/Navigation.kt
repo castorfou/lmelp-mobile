@@ -23,6 +23,7 @@ import com.lmelp.mobile.ui.onkindle.OnKindleScreen
 import com.lmelp.mobile.ui.palmares.PalmaresScreen
 import com.lmelp.mobile.ui.recommendations.RecommendationsScreen
 import com.lmelp.mobile.ui.search.SearchScreen
+import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 
 object Routes {
     const val HOME = "home"
@@ -48,6 +49,7 @@ object Routes {
 fun LmelpNavHost(
     navController: NavHostController,
     app: LmelpApp,
+    cleEcouteViewModel: CleEcouteViewModel,
     swipeDirection: Int = 0,
     modifier: Modifier = Modifier
 ) {
@@ -78,7 +80,8 @@ fun LmelpNavHost(
                 tempDir = app.cacheDir,
                 onRestartRequired = { ProcessRestarter.closeApp() },
                 appUpdateRepository = app.appUpdateRepository,
-                installApk = { apk -> ApkInstaller.install(app, apk) }
+                installApk = { apk -> ApkInstaller.install(app, apk) },
+                cleEcouteViewModel = cleEcouteViewModel
             )
         }
 
