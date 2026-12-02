@@ -169,6 +169,8 @@ dependencies {
     implementation(libs.org.json)
     // Lecture des Passages (issue #199), sans cache : pas de media3-datasource SimpleCache
     implementation(libs.androidx.media3.exoplayer)
+    // Lecture en arrière-plan : MediaSessionService + MediaController (issue #201)
+    implementation(libs.androidx.media3.session)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

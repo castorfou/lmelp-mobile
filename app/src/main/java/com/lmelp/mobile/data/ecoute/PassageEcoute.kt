@@ -38,7 +38,10 @@ data class RequetePassage(
     val url: String,
     val enTetes: Map<String, String>,
     val debutMs: Long,
-    val finMs: Long
+    val finMs: Long,
+    /** Titre du livre et de l'émission, affichés par la notification média (#201). */
+    val titre: String = "",
+    val sousTitre: String = ""
 )
 
 /** En-tête de la clé d'écoute, préféré au paramètre `?cle=` (contrat #195). */
@@ -55,6 +58,8 @@ fun requetePassage(passage: PassageEcoute, cle: CleEcoute): RequetePassage {
         url = "${cle.base.trimEnd('/')}/audios/$chemin",
         enTetes = mapOf(EN_TETE_CLE_ECOUTE to cle.cle),
         debutMs = passage.debutMs,
-        finMs = passage.finMs
+        finMs = passage.finMs,
+        titre = passage.livreTitre,
+        sousTitre = passage.emissionTitre
     )
 }

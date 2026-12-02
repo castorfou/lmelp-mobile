@@ -1,0 +1,100 @@
+package com.lmelp.mobile.player
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.lmelp.mobile.MainActivity
+
+/**
+ * Service de lecture des Passages (issue #201) : l'ExoPlayer vit ici, pas dans l'activité, pour
+ * que l'écoute continue écran éteint ou appli en arrière-plan. Media3 en tire la notification
+ * média (lecture/pause) et les commandes Bluetooth/casque. L'appli le pilote par un
+ * `MediaController` ([MediaControllerLecteurAudio]).
+ *
+ * Lecture (#199) : audio intégral servi par lmelp-streaming, coupé par `ClippingConfiguration`
+ * aux bornes du Passage. Clé en en-tête `X-Lmelp-Cle`, jamais dans l'URL. Aucun cache.
+ */
+@OptIn(UnstableApi::class)
+class LecturePassageService : MediaSessionService() {
+
+    private val sourceHttp = DefaultHttpDataSource.Factory()
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sourceHttp))
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                    .build(),
+                /* handleAudioFocus = */ true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        val ouvrirAppli = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(ouvrirAppli)
+            .setCallback(RetirerEnTetes())
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    /**
+     * Seule l'appli choisit le Passage : un autre contrôleur (notification, Bluetooth) ne fait
+     * que lecture/pause. Les en-têtes HTTP (clé d'écoute) arrivent dans les extras de `requestMetadata` de l'item.
+     * Ils passent dans la source HTTP puis sont retirés de l'item : les autres contrôleurs de la
+     * session (notification, Bluetooth) voient l'item mais jamais la clé.
+     */
+    private inner class RetirerEnTetes : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> {
+            if (controller.packageName != packageName) {
+                return Futures.immediateFailedFuture(UnsupportedOperationException())
+            }
+            val items = mediaItems.map { item ->
+                item.requestMetadata.extras?.let { sourceHttp.setDefaultRequestProperties(enTetesDepuis(it)) }
+                val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                item.buildUpon()
+                    .setUri(uri)
+                    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+                    .build()
+            }
+            return Futures.immediateFuture(items.toMutableList())
+        }
+    }
+}
+
+private fun enTetesDepuis(extras: Bundle): Map<String, String> =
+    extras.keySet().mapNotNull { nom -> extras.getString(nom)?.let { nom to it } }.toMap()
