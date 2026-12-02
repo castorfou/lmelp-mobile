@@ -31,6 +31,9 @@ import com.lmelp.mobile.player.Media3LecteurAudio
 import com.lmelp.mobile.ui.lecteur.LecteurPassageBar
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
+import com.lmelp.mobile.viewmodel.SignalementViewModel
+import com.lmelp.mobile.data.ecoute.OkHttpSignalementApi
+import com.lmelp.mobile.ui.lecteur.SignalementDialog
 
 class MainActivity : ComponentActivity() {
 
@@ -45,6 +48,14 @@ class MainActivity : ComponentActivity() {
         LecteurPassageViewModel.Factory(
             creerLecteur = { Media3LecteurAudio(app) },
             cleEcoute = app.userPreferencesRepository.cleEcoute
+        )
+    }
+
+    /** Signalement d'un Passage mal découpé depuis le lecteur (issue #202). */
+    private val signalementViewModel: SignalementViewModel by viewModels {
+        SignalementViewModel.Factory(
+            api = OkHttpSignalementApi(),
+            cleEcoute = (application as LmelpApp).userPreferencesRepository.cleEcoute
         )
     }
 
@@ -74,6 +85,14 @@ class MainActivity : ComponentActivity() {
 
                 val cleEcouteState by cleEcouteViewModel.uiState.collectAsStateWithLifecycle()
                 val lecteurState by lecteurViewModel.uiState.collectAsStateWithLifecycle()
+                val signalementState by signalementViewModel.uiState.collectAsStateWithLifecycle()
+                SignalementDialog(
+                    state = signalementState,
+                    onChoisirMotif = signalementViewModel::choisirMotif,
+                    onModifierCommentaire = signalementViewModel::modifierCommentaire,
+                    onEnvoyer = signalementViewModel::envoyer,
+                    onFermer = signalementViewModel::fermer
+                )
                 CleEcouteDialogs(
                     state = cleEcouteState,
                     onConfirmer = cleEcouteViewModel::confirmerLien,
@@ -110,6 +129,9 @@ class MainActivity : ComponentActivity() {
                                     state = lecteurState,
                                     onBasculerLecture = lecteurViewModel::basculerLecture,
                                     onFermer = lecteurViewModel::fermer,
+                                    onSignaler = {
+                                        lecteurState.passage?.let { signalementViewModel.ouvrir(it, lecteurState.positionMs) }
+                                    },
                                     // Sans barre de navigation (accueil), le lecteur évite lui-même la barre système
                                     modifier = if (avecBarreNavigation) Modifier else Modifier.navigationBarsPadding()
                                 )

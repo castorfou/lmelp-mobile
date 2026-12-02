@@ -26,7 +26,7 @@ private val TRANSIENT_HTTP_CODES = setOf(502, 503, 504)
  * réseau (timeout, connexion interrompue). Pas sans réseau du tout
  * ([UnknownHostException]) : quelques secondes d'attente n'y changent rien.
  */
-private fun isTransient(e: Throwable): Boolean = when (e) {
+fun isTransient(e: Throwable): Boolean = when (e) {
     is HttpStatusException -> e.code in TRANSIENT_HTTP_CODES
     is UnknownHostException -> false
     is IOException -> true
@@ -35,11 +35,14 @@ private fun isTransient(e: Throwable): Boolean = when (e) {
 
 /**
  * Exécute [block], et le relance après chaque délai de [delaysMs] tant qu'il échoue
- * sur une erreur passagère. [sleep] est injectable pour que les tests n'attendent pas.
+ * sur une erreur passagère ([estPassagere], [isTransient] par défaut). [sleep] est injectable
+ * pour que les tests n'attendent pas.
  * L'appelant reste responsable du dispatcher (Dispatchers.IO pour du réseau).
  */
 suspend fun <T> withRetry(
     delaysMs: List<Long> = DEFAULT_RETRY_DELAYS_MS,
+    // Avant `sleep` : placé après ce lambda suspend par défaut, Kotlin 2.4 plante à la compilation
+    estPassagere: (Throwable) -> Boolean = { isTransient(it) },
     sleep: suspend (Long) -> Unit = { delay(it) },
     block: () -> T
 ): T {
@@ -47,7 +50,7 @@ suspend fun <T> withRetry(
         try {
             return block()
         } catch (e: Exception) {
-            if (!isTransient(e)) throw e
+            if (!estPassagere(e)) throw e
         }
         sleep(waitMs)
     }

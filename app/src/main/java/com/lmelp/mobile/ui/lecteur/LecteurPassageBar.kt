@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,7 +38,7 @@ fun formatPositionPassage(positionMs: Long, dureeMs: Long): String {
     return "${minutesSecondes(position)} / ${minutesSecondes(dureeMs)}"
 }
 
-private fun minutesSecondes(ms: Long): String {
+internal fun minutesSecondes(ms: Long): String {
     val secondes = ms / 1000
     return "%d:%02d".format(Locale.ROOT, secondes / 60, secondes % 60)
 }
@@ -51,7 +52,9 @@ fun LecteurPassageBar(
     state: LecteurUiState,
     onBasculerLecture: () -> Unit,
     onFermer: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Bouton « Signaler » un Passage mal découpé (issue #202) ; absent si null. */
+    onSignaler: (() -> Unit)? = null
 ) {
     val passage = state.passage ?: return
     val dureeMs = passage.dureeMs.coerceAtLeast(1)
@@ -88,6 +91,11 @@ fun LecteurPassageBar(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (onSignaler != null) {
+                    IconButton(onClick = onSignaler) {
+                        Icon(Icons.Outlined.Flag, contentDescription = "Signaler un Passage mal découpé")
+                    }
+                }
                 IconButton(onClick = onFermer) {
                     Icon(Icons.Filled.Close, contentDescription = "Fermer le lecteur")
                 }
