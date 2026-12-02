@@ -3,7 +3,7 @@ package com.lmelp.mobile.data.ecoute
 import com.lmelp.mobile.data.remote.DEFAULT_RETRY_DELAYS_MS
 import com.lmelp.mobile.data.remote.HttpStatusException
 import com.lmelp.mobile.data.remote.isTransient
-import com.lmelp.mobile.data.remote.withRetry
+import com.lmelp.mobile.data.remote.withRetryIf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -56,7 +56,7 @@ private fun estPassagere(e: Throwable): Boolean =
 
 /**
  * `POST <base>/signalements` avec la clé en en-tête `X-Lmelp-Cle` (contrat #195, section 4).
- * Les erreurs passagères sont réessayées ([withRetry], 1 s puis 3 s) avant de rendre
+ * Les erreurs passagères sont réessayées ([withRetryIf], 1 s puis 3 s) avant de rendre
  * [ResultatSignalement.AReessayer]. Tourne sous [Dispatchers.IO].
  */
 class OkHttpSignalementApi(
@@ -76,7 +76,7 @@ class OkHttpSignalementApi(
                 .post(corpsSignalement(signalement).toRequestBody(JSON))
                 .build()
             try {
-                withRetry(delaysMs = retryDelaysMs, sleep = sleep, estPassagere = ::estPassagere) {
+                withRetryIf(::estPassagere, delaysMs = retryDelaysMs, sleep = sleep) {
                     val code = client.newCall(requete).execute().use { it.code }
                     if (code == 429 || code >= 500) {
                         throw HttpStatusException(code, "Signalement : HTTP $code")

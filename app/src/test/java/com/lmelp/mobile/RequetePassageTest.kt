@@ -51,4 +51,11 @@ class RequetePassageTest {
         assertEquals(2_508_000L, requete.debutMs)
         assertEquals(2_571_000L, requete.finMs)
     }
+
+    @Test
+    fun `titre du livre et emission pour la notification media (issue 201)`() {
+        val requete = requetePassage(passage("2026/a.m4a"), cle)
+        assertEquals("Livre", requete.titre)
+        assertEquals("Émission", requete.sousTitre)
+    }
 }

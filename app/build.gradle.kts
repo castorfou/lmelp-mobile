@@ -171,6 +171,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     // Renvoi des signalements mis en file hors réseau (issue #203)
     implementation(libs.androidx.work.runtime.ktx)
+    // Lecture en arrière-plan : MediaSessionService + MediaController (issue #201)
+    implementation(libs.androidx.media3.session)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
