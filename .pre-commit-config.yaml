@@ -6,6 +6,8 @@ repos:
     rev: 3.3.28
     hooks:
       - id: nbdev-clean
+        # nbdev importe IPython sans plus le déclarer : un environnement neuf (CI) échoue sans ça
+        additional_dependencies: [ipython]
 
   # Hooks pre-commit standards
   - repo: https://github.com/pre-commit/pre-commit-hooks
