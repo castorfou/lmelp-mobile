@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -21,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,16 @@ fun formatPositionPassage(positionMs: Long, dureeMs: Long): String {
     return "${minutesSecondes(position)} / ${minutesSecondes(dureeMs)}"
 }
 
+/**
+ * « Suivant : <titre> » à la fin du Passage, s'il y a un Passage suivant dans l'émission
+ * (issue #200). Null sinon : pas de bouton. Pas d'enchaînement automatique.
+ */
+fun libelleSuivant(state: LecteurUiState): String? {
+    if (state.etat != EtatLecture.Termine) return null
+    val suivant = state.suivant ?: return null
+    return "Suivant : ${suivant.livreTitre}"
+}
+
 private fun minutesSecondes(ms: Long): String {
     val secondes = ms / 1000
     return "%d:%02d".format(Locale.ROOT, secondes / 60, secondes % 60)
@@ -51,7 +63,8 @@ fun LecteurPassageBar(
     state: LecteurUiState,
     onBasculerLecture: () -> Unit,
     onFermer: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEcouterSuivant: () -> Unit = {}
 ) {
     val passage = state.passage ?: return
     val dureeMs = passage.dureeMs.coerceAtLeast(1)
@@ -90,6 +103,24 @@ fun LecteurPassageBar(
                 )
                 IconButton(onClick = onFermer) {
                     Icon(Icons.Filled.Close, contentDescription = "Fermer le lecteur")
+                }
+            }
+            libelleSuivant(state)?.let { libelle ->
+                TextButton(
+                    onClick = onEcouterSuivant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.SkipNext,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = libelle,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             HorizontalDivider()

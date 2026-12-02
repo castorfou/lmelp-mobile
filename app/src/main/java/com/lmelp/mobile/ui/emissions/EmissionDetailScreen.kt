@@ -94,7 +94,7 @@ fun EmissionDetailScreen(
     onLivreClick: (String) -> Unit,
     onBack: () -> Unit,
     /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
-    onEcouterPassage: ((PassageEcoute) -> Unit)? = null
+    onEcouterPassage: ((PassageEcoute, List<PassageEcoute>) -> Unit)? = null
 ) {
     val viewModel: EmissionsViewModel = viewModel(factory = EmissionsViewModel.Factory(repository))
     val uiState by viewModel.detailState.collectAsStateWithLifecycle()
@@ -138,13 +138,19 @@ fun EmissionDetailScreen(
 fun EmissionDetailContent(
     emission: EmissionDetailUi,
     onLivreClick: (String) -> Unit,
-    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
+    onEcouterPassage: ((PassageEcoute, List<PassageEcoute>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    fun passageDe(livre: LivreUi): PassageEcoute? =
+        livre.passage?.let { passageEcoute(it, livre.titre, emission.titre) }
+
+    // Tous les Passages écoutables de l'émission : le lecteur en tire le suivant (issue #200)
+    val passagesEmission = emission.livres.mapNotNull(::passageDe)
+
     fun ecouter(livre: LivreUi): (() -> Unit)? {
         val lancer = onEcouterPassage ?: return null
-        val passage = livre.passage?.let { passageEcoute(it, livre.titre, emission.titre) } ?: return null
-        return { lancer(passage) }
+        val passage = passageDe(livre) ?: return null
+        return { lancer(passage, passagesEmission) }
     }
 
     Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {

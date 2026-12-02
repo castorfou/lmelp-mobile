@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
                                     state = lecteurState,
                                     onBasculerLecture = lecteurViewModel::basculerLecture,
                                     onFermer = lecteurViewModel::fermer,
+                                    onEcouterSuivant = lecteurViewModel::ecouterSuivant,
                                     // Sans barre de navigation (accueil), le lecteur évite lui-même la barre système
                                     modifier = if (avecBarreNavigation) Modifier else Modifier.navigationBarsPadding()
                                 )
