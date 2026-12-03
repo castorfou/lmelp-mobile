@@ -43,7 +43,8 @@ MONGO_DB = "masque_et_la_plume"
 # v8 : ajout en_cours_lecture dans onkindle (issue #131)
 # v9 : ajout cover (vignette JPEG) dans calibre_hors_masque et onkindle (issue #145)
 # v10 : ajout passages et episodes.audio_rel_filename (issue #197)
-ROOM_VERSION = 10
+# v11 : ajout passages.verifie (issue #211)
+ROOM_VERSION = 11
 
 _LMELP_DATABASE_KT = (
     Path(__file__).parent.parent
@@ -235,6 +236,7 @@ CREATE TABLE IF NOT EXISTS passages (
     debut_ms   INTEGER NOT NULL,
     fin_ms     INTEGER NOT NULL,
     origine    TEXT,
+    verifie    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (episode_id, livre_id),
     FOREIGN KEY (episode_id) REFERENCES episodes(id),
     FOREIGN KEY (livre_id)   REFERENCES livres(id)
@@ -486,9 +488,20 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
     recalcule les Passages d'un épisode à chaque écriture. Les orphelins et les
     bornes manquantes ou inversées sont ignorés avec un WARNING, comme les avis
     (issue #127) : un document incohérent ne bloque pas l'export. Contrat : #195.
+
+    `verifie` (issue #211, règle de back-office-lmelp#446, non stockée dans
+    MongoDB) : le Passage est figé, ou les Passages de son épisode ont été validés
+    (`episodes.passages_valides_le`).
     """
     logger.info("Exporting passages...")
     valid_episode_ids = {row[0] for row in cur.execute("SELECT id FROM episodes")}
+    episodes_valides = {
+        str_id(ep["_id"])
+        for ep in mongo_db.episodes.find(
+            {"passages_valides_le": {"$ne": None}}, {"passages_valides_le": 1}
+        )
+        if ep.get("passages_valides_le")
+    }
     valid_livre_ids = {row[0] for row in cur.execute("SELECT id FROM livres")}
 
     rows = []
@@ -504,8 +517,16 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
         elif debut_ms is None or fin_ms is None or fin_ms <= debut_ms:
             raison = f"bornes invalides ({debut_ms!r}, {fin_ms!r})"
         else:
+            verifie = 1 if p.get("fige") or episode_id in episodes_valides else 0
             rows.append(
-                (episode_id, livre_id, int(debut_ms), int(fin_ms), p.get("origine"))
+                (
+                    episode_id,
+                    livre_id,
+                    int(debut_ms),
+                    int(fin_ms),
+                    p.get("origine"),
+                    verifie,
+                )
             )
             continue
         logger.warning(
@@ -514,7 +535,7 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
         )
         skipped += 1
 
-    cur.executemany("INSERT OR REPLACE INTO passages VALUES (?,?,?,?,?)", rows)
+    cur.executemany("INSERT OR REPLACE INTO passages VALUES (?,?,?,?,?,?)", rows)
     if skipped:
         logger.warning(f"  → {skipped} passages ignorés")
     logger.info(f"  → {len(rows)} passages")

@@ -144,3 +144,35 @@ def test_passage_sans_bornes_ou_bornes_inversees_est_ignore_sans_planter():
         ],
     )
     assert rows == [("ep2", "l2", 267480, 934740, "auto")]
+
+
+# --- Passage vérifié (issue #211, suite de back-office-lmelp#446) ---------------
+
+
+def _verifie_par_livre(docs: list[dict], episodes: list[dict]) -> dict[str, int]:
+    """Exporte [docs] avec [episodes] côté Mongo ; renvoie livre_id → verifie."""
+    con = _make_db()
+    mongo_db = MagicMock()
+    mongo_db.passages.find.return_value = docs
+    mongo_db.episodes.find.return_value = episodes
+    script.export_passages(mongo_db, con.cursor())
+    return dict(con.execute("SELECT livre_id, verifie FROM passages").fetchall())
+
+
+def test_passage_fige_est_verifie():
+    assert _verifie_par_livre([_passage(fige=True)], []) == {"l1": 1}
+
+
+def test_passage_d_un_episode_valide_est_verifie():
+    episodes = [{"_id": "ep1", "passages_valides_le": "2026-12-02T19:08:19"}]
+    assert _verifie_par_livre([_passage(fige=False)], episodes) == {"l1": 1}
+
+
+def test_passage_ni_fige_ni_valide_n_est_pas_verifie():
+    episodes = [{"_id": "ep2", "passages_valides_le": "2026-12-02T19:08:19"}]
+    assert _verifie_par_livre([_passage()], episodes) == {"l1": 0}
+
+
+def test_validation_nulle_ne_rend_pas_le_passage_verifie():
+    episodes = [{"_id": "ep1", "passages_valides_le": None}]
+    assert _verifie_par_livre([_passage()], episodes) == {"l1": 0}

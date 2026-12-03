@@ -37,7 +37,7 @@ import com.lmelp.mobile.data.model.RecommendationEntity
         CalibreHorsMasqueEntity::class,
         PassageEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class LmelpDatabase : RoomDatabase() {
