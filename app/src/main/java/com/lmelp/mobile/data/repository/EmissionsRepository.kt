@@ -45,7 +45,7 @@ class EmissionsRepository(
         val notesMap = livresDao.getNotesParLivreForEmission(emissionId)
             .associate { it.livreId to Pair(it.avgNote, it.section) }
         val passagesParLivre = passagesDao?.getPassagesByEpisode(emission.episodeId).orEmpty()
-            .associate { it.livreId to it.toUi() }
+            .associate { it.livreId to it.toUi(episode?.audioRelFilename) }
         val livres = livresDao.getLivresAvecCalibreByEmission(emissionId).map {
             val (note, section) = notesMap[it.id] ?: Pair(null, null)
             LivreUi(

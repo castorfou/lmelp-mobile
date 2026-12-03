@@ -8,7 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
@@ -25,13 +27,38 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lmelp.mobile.ui.about.CleEcouteDialogs
 import com.lmelp.mobile.ui.theme.LmelpTheme
+import com.lmelp.mobile.player.MediaControllerLecteurAudio
+import com.lmelp.mobile.ui.lecteur.LecteurPassageBar
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
+import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
+import com.lmelp.mobile.viewmodel.SignalementViewModel
+import com.lmelp.mobile.ui.lecteur.SignalementAbandonDialog
+import com.lmelp.mobile.ui.lecteur.SignalementDialog
 
 class MainActivity : ComponentActivity() {
 
     /** Partagé entre le lien lmelp://ecoute reçu ici et l'écran À propos (issue #198). */
     private val cleEcouteViewModel: CleEcouteViewModel by viewModels {
         CleEcouteViewModel.Factory((application as LmelpApp).userPreferencesRepository)
+    }
+
+    /** Lecteur de Passage fixé en bas d'écran, qui survit à la navigation (issue #199). */
+    private val lecteurViewModel: LecteurPassageViewModel by viewModels {
+        val app = application as LmelpApp
+        LecteurPassageViewModel.Factory(
+            creerLecteur = { MediaControllerLecteurAudio(app) },
+            cleEcoute = app.userPreferencesRepository.cleEcoute
+        )
+    }
+
+    /** Signalement d'un Passage mal découpé (issue #202), mis en file sans réseau (issue #203). */
+    private val signalementViewModel: SignalementViewModel by viewModels {
+        val app = application as LmelpApp
+        SignalementViewModel.Factory(
+            envoi = app.fileSignalements,
+            cleEcoute = app.userPreferencesRepository.cleEcoute,
+            prendreMessageAbandon = { app.fileSignalements.prendreMessageAbandon() }
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +86,20 @@ class MainActivity : ComponentActivity() {
                 val swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() }
 
                 val cleEcouteState by cleEcouteViewModel.uiState.collectAsStateWithLifecycle()
+                val lecteurState by lecteurViewModel.uiState.collectAsStateWithLifecycle()
+                val signalementState by signalementViewModel.uiState.collectAsStateWithLifecycle()
+                SignalementDialog(
+                    state = signalementState,
+                    onChoisirMotif = signalementViewModel::choisirMotif,
+                    onModifierCommentaire = signalementViewModel::modifierCommentaire,
+                    onEnvoyer = signalementViewModel::envoyer,
+                    onFermer = signalementViewModel::fermer
+                )
+                val messageAbandon by signalementViewModel.messageAbandon.collectAsStateWithLifecycle()
+                SignalementAbandonDialog(
+                    message = messageAbandon,
+                    onFermer = signalementViewModel::fermerMessageAbandon
+                )
                 CleEcouteDialogs(
                     state = cleEcouteState,
                     onConfirmer = cleEcouteViewModel::confirmerLien,
@@ -88,24 +129,40 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     contentWindowInsets = WindowInsets(0),
                     bottomBar = {
-                        if (currentRoute != null && currentRoute !in routesWithoutBottomNav) {
-                            LmelpBottomBar(
-                                currentRoute = currentRoute,
-                                showLabels = shouldShowLabel(isLandscape),
-                                onItemClick = { route ->
-                                    if (route == Routes.HOME) {
-                                        navController.navigate(Routes.HOME) {
-                                            popUpTo(Routes.HOME) { inclusive = true }
-                                        }
-                                    } else {
-                                        navController.navigate(route) {
-                                            popUpTo(Routes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
+                        val avecBarreNavigation = currentRoute != null && currentRoute !in routesWithoutBottomNav
+                        Column {
+                            if (lecteurState.passage != null) {
+                                LecteurPassageBar(
+                                    state = lecteurState,
+                                    onBasculerLecture = lecteurViewModel::basculerLecture,
+                                    onFermer = lecteurViewModel::fermer,
+                                    onEcouterSuivant = lecteurViewModel::ecouterSuivant,
+                                    onSignaler = {
+                                        lecteurState.passage?.let { signalementViewModel.ouvrir(it, lecteurState.positionMs) }
+                                    },
+                                    // Sans barre de navigation (accueil), le lecteur évite lui-même la barre système
+                                    modifier = if (avecBarreNavigation) Modifier else Modifier.navigationBarsPadding()
+                                )
+                            }
+                            if (avecBarreNavigation) {
+                                LmelpBottomBar(
+                                    currentRoute = currentRoute,
+                                    showLabels = shouldShowLabel(isLandscape),
+                                    onItemClick = { route ->
+                                        if (route == Routes.HOME) {
+                                            navController.navigate(Routes.HOME) {
+                                                popUpTo(Routes.HOME) { inclusive = true }
+                                            }
+                                        } else {
+                                            navController.navigate(route) {
+                                                popUpTo(Routes.HOME) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
                                         }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
@@ -113,6 +170,7 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         app = app,
                         cleEcouteViewModel = cleEcouteViewModel,
+                        lecteurViewModel = lecteurViewModel,
                         swipeDirection = swipeDirection,
                         modifier = Modifier
                             .padding(innerPadding)

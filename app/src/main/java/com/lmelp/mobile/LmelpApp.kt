@@ -7,6 +7,10 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.lmelp.mobile.data.db.LmelpDatabase
+import com.lmelp.mobile.data.ecoute.FichierFileSignalements
+import com.lmelp.mobile.data.ecoute.FileSignalements
+import com.lmelp.mobile.data.ecoute.OkHttpSignalementApi
+import com.lmelp.mobile.data.ecoute.planifierRenvoiSignalements
 import com.lmelp.mobile.data.remote.OkHttpAppReleaseApi
 import com.lmelp.mobile.data.remote.OkHttpGitHubReleaseApi
 import com.lmelp.mobile.data.repository.AppUpdateRepository
@@ -44,6 +48,11 @@ class LmelpApp : Application() {
         // Même principe pour une nouvelle version de l'appli (issue #162) ; jamais pour une version de dev.
         applicationScope.launch {
             appUpdateRepository.checkForUpdateAndCache()
+        }
+        // Signalements restés en file (issue #203) : replanifie le renvoi, au cas où le travail
+        // WorkManager aurait été perdu ou aurait fini sans clé d'écoute.
+        applicationScope.launch {
+            if (fileSignalements.enAttente().isNotEmpty()) planifierRenvoiSignalements(this@LmelpApp)
         }
         // Cache des images dans getExternalFilesDir() → /sdcard/Android/data/com.lmelp.mobile/files/
         // Ce répertoire est effacé par Android 11+ lors d'une désinstallation (protection vie privée).
@@ -90,6 +99,15 @@ class LmelpApp : Application() {
     val auteursRepository by lazy { AuteursRepository(database.auteursDao(), database.calibreHorsMasqueDao()) }
     val onKindleRepository by lazy { OnKindleRepository(database.onKindleDao()) }
     val userPreferencesRepository by lazy { UserPreferencesRepository(this) }
+
+    /** File d'envoi des signalements (issue #203), unique pour l'appli et le renvoi WorkManager. */
+    val fileSignalements by lazy {
+        FileSignalements(
+            api = OkHttpSignalementApi(),
+            stockage = FichierFileSignalements(filesDir.resolve("signalements_en_attente.json")),
+            planifierRenvoi = { planifierRenvoiSignalements(this) }
+        )
+    }
     val homeRepository by lazy {
         HomeRepository(
             database.metadataDao(),

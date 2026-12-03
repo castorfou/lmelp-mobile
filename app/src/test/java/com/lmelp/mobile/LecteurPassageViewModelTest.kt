@@ -1,0 +1,296 @@
+package com.lmelp.mobile
+
+import com.lmelp.mobile.data.ecoute.CleEcoute
+import com.lmelp.mobile.data.ecoute.ErreurEcoute
+import com.lmelp.mobile.data.ecoute.EvenementLecteur
+import com.lmelp.mobile.data.ecoute.LecteurAudio
+import com.lmelp.mobile.data.ecoute.MESSAGE_SANS_CLE
+import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.RequetePassage
+import com.lmelp.mobile.viewmodel.EtatLecture
+import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Lecteur factice : enregistre les ordres reçus, l'évènement est envoyé par le test. */
+private class FakeLecteurAudio : LecteurAudio {
+    val lectures = mutableListOf<Pair<RequetePassage, Long>>()
+    var pauses = 0
+    var reprises = 0
+    var arrets = 0
+    override var positionMs: Long = 0
+    private var ecouteur: (EvenementLecteur) -> Unit = {}
+
+    override fun definirEcouteur(ecouteur: (EvenementLecteur) -> Unit) { this.ecouteur = ecouteur }
+    override fun lire(requete: RequetePassage, positionMs: Long) { lectures += requete to positionMs }
+    override fun pause() { pauses++ }
+    override fun reprendre() { reprises++ }
+    override fun arreter() { arrets++ }
+    override fun liberer() {}
+
+    fun emettre(evenement: EvenementLecteur) = ecouteur(evenement)
+}
+
+/** Issue #199 : lecteur de Passage fixé en bas d'écran (chargement, lecture, erreurs). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class LecteurPassageViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val cle = CleEcoute("https://lmelp-streaming.exemple.fr", "cle-de-test") // pragma: allowlist secret
+    private val cleFlow = MutableStateFlow<CleEcoute?>(cle)
+    private val lecteur = FakeLecteurAudio()
+    private val passage = PassageEcoute(
+        episodeId = "ep1", livreId = "l1", debutMs = 2_508_000, finMs = 2_571_000,
+        audioRelFilename = "2026/ep1.m4a", livreTitre = "Le Livre", emissionTitre = "L'émission"
+    )
+
+    private fun viewModel() = LecteurPassageViewModel(
+        lecteur = lecteur,
+        cleEcoute = cleFlow,
+        delaisReessaiMs = listOf(1_000L, 2_000L)
+    )
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `ecouter lance la lecture du Passage avec la cle et ses bornes`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+
+        vm.ecouter(passage)
+
+        val (requete, position) = lecteur.lectures.single()
+        assertEquals("https://lmelp-streaming.exemple.fr/audios/2026/ep1.m4a", requete.url)
+        assertEquals("cle-de-test", requete.enTetes["X-Lmelp-Cle"])
+        assertEquals(2_508_000L to 2_571_000L, requete.debutMs to requete.finMs)
+        assertEquals(0L, position)
+        assertEquals(passage, vm.uiState.value.passage)
+        assertEquals(EtatLecture.Chargement, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `en lecture, la position dans le Passage avance`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        assertEquals(EtatLecture.Lecture, vm.uiState.value.etat)
+
+        lecteur.positionMs = 12_000
+        advanceTimeBy(600)
+        assertEquals(12_000L, vm.uiState.value.positionMs)
+        vm.fermer()
+    }
+
+    @Test
+    fun `lecture pause bascule entre pause et reprise`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        vm.basculerLecture()
+        assertEquals(1, lecteur.pauses)
+        lecteur.emettre(EvenementLecteur.EnPause)
+        assertEquals(EtatLecture.Pause, vm.uiState.value.etat)
+
+        vm.basculerLecture()
+        assertEquals(1, lecteur.reprises)
+        vm.fermer()
+    }
+
+    @Test
+    fun `cle refusee affiche le message sans reessayer`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.CleRefusee))
+        advanceTimeBy(10_000)
+
+        assertEquals(EtatLecture.Erreur("Clé d'écoute refusée, rescannez le QR code"), vm.uiState.value.etat)
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `debit depasse, reessaie apres une courte attente a la position atteinte`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.positionMs = 5_000
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.DebitDepasse))
+        assertEquals(EtatLecture.Chargement, vm.uiState.value.etat)
+        advanceTimeBy(1_001)
+        assertEquals(2, lecteur.lectures.size)
+        assertEquals(5_000L, lecteur.lectures.last().second)
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.DebitDepasse))
+        advanceTimeBy(2_001)
+        assertEquals(3, lecteur.lectures.size)
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.DebitDepasse))
+        advanceTimeBy(10_000)
+        assertEquals(3, lecteur.lectures.size)
+        assertEquals(EtatLecture.Erreur(ErreurEcoute.DebitDepasse.message), vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `debit depasse alors que la cle a disparu, message sans cle et pas de chargement sans fin`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        cleFlow.value = null
+        runCurrent()
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.DebitDepasse))
+        advanceTimeBy(10_000)
+
+        assertEquals(EtatLecture.Erreur(MESSAGE_SANS_CLE), vm.uiState.value.etat)
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `apres une erreur, lecture relance le Passage`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.ServeurIndisponible))
+
+        vm.basculerLecture()
+
+        assertEquals(2, lecteur.lectures.size)
+        assertEquals(EtatLecture.Chargement, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `fin du Passage, lecture le reprend du debut`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+        assertEquals(passage.dureeMs, vm.uiState.value.positionMs)
+
+        vm.basculerLecture()
+        assertEquals(0L, lecteur.lectures.last().second)
+        assertEquals(2, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `fermer arrete la lecture et cache le lecteur`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        vm.fermer()
+
+        assertEquals(1, lecteur.arrets)
+        assertNull(vm.uiState.value.passage)
+    }
+
+    @Test
+    fun `ferme depuis la notification, le lecteur disparait de l'appli`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Ferme)
+        advanceTimeBy(10_000)
+
+        assertNull(vm.uiState.value.passage)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertTrue(vm.uiState.value.cleConfiguree)
+    }
+
+    @Test
+    fun `sans cle d'ecoute, rien n'est lu`() = runTest(dispatcher) {
+        cleFlow.value = null
+        val vm = viewModel()
+        runCurrent()
+        assertFalse(vm.uiState.value.cleConfiguree)
+
+        vm.ecouter(passage)
+
+        assertTrue(lecteur.lectures.isEmpty())
+        assertTrue(vm.uiState.value.etat is EtatLecture.Erreur)
+    }
+
+    @Test
+    fun `fin du Passage, le suivant de l'emission est propose sans etre enchaine`() = runTest(dispatcher) {
+        val suivant = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000, livreTitre = "Le Suivant")
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(suivant, passage))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        advanceTimeBy(10_000)
+
+        assertEquals(suivant, vm.uiState.value.suivant)
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `ecouter le suivant lance sa lecture et propose celui d'apres`() = runTest(dispatcher) {
+        val deuxieme = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000)
+        val troisieme = passage.copy(livreId = "l3", debutMs = 2_800_000, finMs = 2_900_000)
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(passage, deuxieme, troisieme))
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        vm.ecouterSuivant()
+
+        assertEquals(deuxieme, vm.uiState.value.passage)
+        assertEquals(2_600_000L, lecteur.lectures.last().first.debutMs)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertEquals(troisieme, vm.uiState.value.suivant)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        vm.ecouterSuivant()
+        assertEquals(troisieme, vm.uiState.value.passage)
+        assertNull(vm.uiState.value.suivant)
+    }
+
+    @Test
+    fun `depuis la fiche livre, pas de Passage suivant`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertNull(vm.uiState.value.suivant)
+        vm.ecouterSuivant()
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `cle configuree connue du lecteur`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        assertTrue(vm.uiState.value.cleConfiguree)
+    }
+}

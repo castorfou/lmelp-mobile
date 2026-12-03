@@ -91,6 +91,7 @@ Gradle 9.9.0, AGP 9.5.1, Kotlin 2.4.21, KSP 2.3.13, Room 2.8.5, JDK 17 (versions
 - **Plugin Compose = version Kotlin** (`version.ref = "kotlin"`) : c'est lui qui met KGP sur le classpath.
 - ⚠️ **KSP2 exige Room ≥ 2.7** : avec Room 2.6.1, les `*Dao_Impl.java` générés ne compilent pas (`name clash ... Continuation<? super T>`).
 - ⚠️ **Kotlin 2.4 refuse qu'une classe implémente sa propre interface imbriquée** (`class A : A.I`) : déclarer l'interface au niveau du fichier (cas de `PinnedReadingStorage`).
+- ⚠️ **Kotlin 2.4.21 plante à la compilation (`Backend Internal error ... AddContinuationLowering`, visible seulement en build propre)** quand une lambda `suspend` littérale (`{ delay(it) }`) sert de valeur par défaut avec d'autres paramètres lambda (cas de `withRetry` + prédicat, issue #202) : la sortir dans une `private val` partagée (`defaultSleep` de `HttpRetry.kt`, points d'entrée `withRetry` / `withRetryIf`).
 - ⚠️ **Pas de `ProcessBuilder` dans les scripts Gradle** : lancer un process à la configuration est déprécié (erreur en Gradle 11). Passer par `providers.exec` (helper `gitOutput` de `app/build.gradle.kts`).
 
 ### Icône de lancement (issue #141)
@@ -532,6 +533,12 @@ items(avisDuCritique, key = { it.livreId })   // un critique peut noter 2 fois l
 // ✅ Clé primaire de la ligne affichée
 items(avisDuCritique, key = { it.avisId })
 ```
+
+### Lecture des Passages (issue #199, contrat #195)
+
+`LecteurPassageViewModel` (portée activité, survit à la navigation) est le seul à piloter le lecteur, via l'interface `LecteurAudio` (`data/ecoute/`), implémentée par `player/MediaControllerLecteurAudio` (ExoPlayer, `ClippingConfiguration` sans marge, en-tête `X-Lmelp-Cle` par `DefaultHttpDataSource.Factory`, aucun cache). Son `LecteurUiState` porte le Passage courant et la position dans le Passage (`PassageEcoute.instantMs(position)` donne la position dans l'épisode, bornée) : c'est là que se branchent le Passage suivant (#200), le `MediaSessionService` (#201) et le signalement (#202). `requetePassage` construit l'URL (segments encodés) ; `erreurEcouteDepuisCodeHttp` donne le message (403 rescanner, 503 réessayer plus tard, 429 réessayé deux fois, 404 audio indisponible). Sans clé d'écoute, pas de rond ▶ sur les fiches.
+
+**Lecture en arrière-plan** (issue #201) : l'ExoPlayer vit dans `player/LecturePassageService` (`MediaSessionService`, `foregroundServiceType="mediaPlayback"`), qui fournit notification média et commandes Bluetooth/casque. `MediaControllerLecteurAudio` implémente `LecteurAudio` sur un `MediaController` connecté en asynchrone (une lecture demandée avant la connexion part dès qu'elle aboutit) ; `EcouteurPlayer` traduit les évènements du `Player` (y compris pause depuis la notification) en `EvenementLecteur`. ⚠️ La clé d'écoute passe du contrôleur au service dans les extras de `requestMetadata` ; `onAddMediaItems` du service l'applique à `DefaultHttpDataSource.Factory` puis la **retire de l'item**, que voient tous les contrôleurs de la session (notification, Bluetooth) ; il refuse les items d'un autre paquet (service exporté). Bouton « Fermer » de la notification : `CommandButton` + `SessionCommand` offerte par `onConnect` à la notification et à l'appli ; `onCustomCommand` fait `stop()` + `clearMediaItems()`, et `EcouteurPlayer` traduit la liste vidée (`onMediaItemTransition(null)`) en `EvenementLecteur.Ferme`, qui cache le lecteur de l'appli. `erreurEcouteDepuisPlayback` lit le code HTTP dans la cause, à défaut le code d'erreur Media3. `liberer()` (fin de l'activité) arrête l'écoute : sinon un nouveau ViewModel ignorerait un Passage en cours dans le service. En test unitaire, `PlaybackException` publique lit `SystemClock` : utiliser `ErreurLectureFactice`.
 
 ## Écosystème lmelp : schéma à tenir à jour
 

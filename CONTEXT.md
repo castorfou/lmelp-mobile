@@ -42,3 +42,19 @@ _Avoid_ : extrait, segment (un Segment est une unité de la transcription, côt�
 **Clé d'écoute** :
 Adresse publique de lmelp-streaming et clé, partagées par tous les auditeurs, qui ouvrent l'écoute des Passages. Remise par le QR code `lmelp://ecoute?base=…&cle=…` de la page « Configuration mobile » de lmelp, ou saisie à la main ; gardée sur le téléphone, invalidable à tout moment depuis lmelp.
 _Avoid_ : token, mot de passe
+
+**Lecteur de Passages** :
+Barre fixée en bas d'écran qui joue un Passage (lecture/pause, position, fermer) et survit à la navigation entre écrans. L'écoute continue écran éteint ; la notification média reprend lecture/pause et « Fermer ».
+_Avoid_ : player, mini-lecteur
+
+**Passage suivant** :
+Passage du livre suivant dans la même émission, proposé (jamais enchaîné automatiquement) à la fin du Passage écouté depuis la fiche émission. Aucun depuis la fiche livre.
+_Avoid_ : prochain extrait, piste suivante
+
+**Signalement** :
+Remarque anonyme d'un auditeur sur un Passage mal découpé (début trop tôt, fin trop tôt, déborde, mauvais livre, autre), avec l'instant écouté et un commentaire facultatif, envoyée à lmelp-streaming pour le back-office.
+_Avoid_ : rapport, ticket, feedback
+
+**File d'envoi des signalements** :
+Signalements gardés sur le téléphone faute d'avoir pu partir (pas de réseau, 429, 502/503/504), renvoyés dès qu'un réseau revient avec la clé d'écoute du moment. Une réponse définitive (400, 403, 404, 500…) les en retire, avec un message à la prochaine ouverture.
+_Avoid_ : outbox, file d'attente

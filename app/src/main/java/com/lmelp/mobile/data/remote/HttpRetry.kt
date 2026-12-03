@@ -19,6 +19,11 @@ class ReleaseNotFoundException(tag: String) :
 /** Délais entre les tentatives : 3 tentatives au plus (1 s puis 3 s d'attente). */
 val DEFAULT_RETRY_DELAYS_MS: List<Long> = listOf(1_000L, 3_000L)
 
+// Une seule lambda suspend partagée : écrire `{ delay(it) }` comme valeur par défaut dans
+// plusieurs fonctions du même fichier fait planter Kotlin 2.4.21 (AddContinuationLowering,
+// visible seulement en build propre).
+private val defaultSleep: suspend (Long) -> Unit = { delay(it) }
+
 private val TRANSIENT_HTTP_CODES = setOf(502, 503, 504)
 
 /**
@@ -26,7 +31,7 @@ private val TRANSIENT_HTTP_CODES = setOf(502, 503, 504)
  * réseau (timeout, connexion interrompue). Pas sans réseau du tout
  * ([UnknownHostException]) : quelques secondes d'attente n'y changent rien.
  */
-private fun isTransient(e: Throwable): Boolean = when (e) {
+fun isTransient(e: Throwable): Boolean = when (e) {
     is HttpStatusException -> e.code in TRANSIENT_HTTP_CODES
     is UnknownHostException -> false
     is IOException -> true
@@ -35,19 +40,38 @@ private fun isTransient(e: Throwable): Boolean = when (e) {
 
 /**
  * Exécute [block], et le relance après chaque délai de [delaysMs] tant qu'il échoue
- * sur une erreur passagère. [sleep] est injectable pour que les tests n'attendent pas.
+ * sur une erreur passagère ([isTransient]). [sleep] est injectable
+ * pour que les tests n'attendent pas.
  * L'appelant reste responsable du dispatcher (Dispatchers.IO pour du réseau).
  */
 suspend fun <T> withRetry(
     delaysMs: List<Long> = DEFAULT_RETRY_DELAYS_MS,
-    sleep: suspend (Long) -> Unit = { delay(it) },
+    sleep: suspend (Long) -> Unit = defaultSleep,
+    block: () -> T
+): T = retry(delaysMs, ::isTransient, sleep, block)
+
+/**
+ * Comme [withRetry], mais [estPassagere] décide quelles erreurs méritent un nouvel essai
+ * (signalements, issue #202 : le 429 aussi).
+ */
+suspend fun <T> withRetryIf(
+    estPassagere: (Throwable) -> Boolean,
+    delaysMs: List<Long> = DEFAULT_RETRY_DELAYS_MS,
+    sleep: suspend (Long) -> Unit = defaultSleep,
+    block: () -> T
+): T = retry(delaysMs, estPassagere, sleep, block)
+
+private suspend fun <T> retry(
+    delaysMs: List<Long>,
+    estPassagere: (Throwable) -> Boolean,
+    sleep: suspend (Long) -> Unit,
     block: () -> T
 ): T {
     for (waitMs in delaysMs) {
         try {
             return block()
         } catch (e: Exception) {
-            if (!isTransient(e)) throw e
+            if (!estPassagere(e)) throw e
         }
         sleep(waitMs)
     }

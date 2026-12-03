@@ -57,6 +57,9 @@ import com.lmelp.mobile.ui.components.ErrorMessage
 import com.lmelp.mobile.ui.components.LoadingIndicator
 import com.lmelp.mobile.ui.components.NoteBadge
 import com.lmelp.mobile.ui.components.PassageIndicator
+import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.passageEcoute
+import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
 import com.lmelp.mobile.viewmodel.LivreDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +70,9 @@ fun LivreDetailScreen(
     onBack: () -> Unit,
     onEmissionClick: (String) -> Unit = {},
     onAuteurClick: (String) -> Unit = {},
-    onCritiqueClick: (String) -> Unit = {}
+    onCritiqueClick: (String) -> Unit = {},
+    /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
+    onEcouterPassage: ((PassageEcoute) -> Unit)? = null
 ) {
     val viewModel: LivreDetailViewModel = viewModel(
         factory = LivreDetailViewModel.Factory(repository, livreId)
@@ -94,6 +99,7 @@ fun LivreDetailScreen(
                 onEmissionClick = onEmissionClick,
                 onAuteurClick = onAuteurClick,
                 onCritiqueClick = onCritiqueClick,
+                onEcouterPassage = onEcouterPassage,
                 modifier = Modifier.padding(padding)
             )
             else -> EmptyState("Livre introuvable", Modifier.padding(padding))
@@ -107,6 +113,7 @@ fun LivreDetailContent(
     onEmissionClick: (String) -> Unit,
     onAuteurClick: (String) -> Unit = {},
     onCritiqueClick: (String) -> Unit = {},
+    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -229,9 +236,15 @@ fun LivreDetailContent(
         }
         livre.avisParEmission.forEach { groupe ->
             item(key = "header_${groupe.emissionId}") {
+                val passage = groupe.passage?.let {
+                    passageEcoute(it, livre.titre, groupe.emissionTitre ?: groupe.emissionDate ?: "Émission")
+                }
                 EmissionGroupHeader(
                     groupe = groupe,
-                    onClick = { onEmissionClick(groupe.emissionId) }
+                    onClick = { onEmissionClick(groupe.emissionId) },
+                    onEcouter = if (onEcouterPassage != null && passage != null) {
+                        { onEcouterPassage(passage) }
+                    } else null
                 )
             }
             items(groupe.avis, key = { it.id }) { avis ->
@@ -242,13 +255,22 @@ fun LivreDetailContent(
 }
 
 @Composable
-fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit) {
-    Column(
+fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit, onEcouter: (() -> Unit)? = null) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = if (onEcouter != null) 4.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        onEcouter?.let { BoutonEcouterPassage(onClick = it) }
+        EmissionGroupHeaderTextes(groupe)
+    }
+}
+
+@Composable
+private fun EmissionGroupHeaderTextes(groupe: AvisParEmissionUi) {
+    Column {
         Text(
             text = groupe.emissionTitre ?: groupe.emissionId,
             style = MaterialTheme.typography.titleSmall,

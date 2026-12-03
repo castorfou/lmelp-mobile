@@ -17,7 +17,7 @@ class LivresRepository(
         val livre = livresDao.getLivreAvecCalibreById(livreId) ?: return null
         val rows = livresDao.getAvisAvecEmissionByLivre(livreId)
         val passagesParEmission = passagesDao?.getPassagesAvecEmissionByLivre(livreId).orEmpty()
-            .associate { it.emissionId to it.passage.toUi() }
+            .associate { it.emissionId to it.passage.toUi(it.audioRelFilename) }
 
         val noteMoyenne = rows.mapNotNull { it.avis.note }
             .takeIf { it.isNotEmpty() }

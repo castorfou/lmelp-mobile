@@ -41,7 +41,9 @@ data class PassageUi(
     val episodeId: String,
     val livreId: String,
     val debutMs: Long,
-    val finMs: Long
+    val finMs: Long,
+    /** Chemin relatif de l'audio intégral de l'épisode sur lmelp-streaming (issue #199). */
+    val audioRelFilename: String? = null
 ) {
     val dureeMs: Long get() = finMs - debutMs
 }
@@ -293,4 +295,7 @@ sealed class AppUpdateState {
     data class Error(val release: AppRelease, val message: String) : AppUpdateState()
 }
 
-fun PassageEntity.toUi() = PassageUi(episodeId = episodeId, livreId = livreId, debutMs = debutMs, finMs = finMs)
+fun PassageEntity.toUi(audioRelFilename: String? = null) = PassageUi(
+    episodeId = episodeId, livreId = livreId, debutMs = debutMs, finMs = finMs,
+    audioRelFilename = audioRelFilename
+)

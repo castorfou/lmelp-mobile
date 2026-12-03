@@ -114,6 +114,17 @@ action de l'utilisateur, tout en gardant le contrôle manuel :
 
 Voir `app/src/test/java/com/lmelp/mobile/OnKindleAutoPinTest.kt` pour les cas de test complets.
 
+## Exception : la file d'envoi des signalements (issue #203)
+
+Les signalements de Passages en attente d'envoi ne sont **pas** dans DataStore Preferences mais
+dans un fichier JSON (`filesDir/signalements_en_attente.json`, `FichierFileSignalements`). La file
+est une liste de documents structurés (épisode, livre, bornes, motif, instant, commentaire), pas
+une préférence clé/valeur : DataStore Preferences n'offre que des types simples, et la ranger là
+obligerait de toute façon à sérialiser la liste en JSON dans une chaîne. Le fichier est écrit
+atomiquement (fichier temporaire puis renommage) et les accès sont sérialisés par le `Mutex` de
+`FileSignalements`, ce qui donne les mêmes garanties que DataStore pour ce cas, sans mélanger aux
+préférences un contenu qui grossit et se vide au fil des renvois.
+
 ## Référence
 
 - [Jetpack DataStore Preferences](https://developer.android.com/topic/libraries/architecture/datastore)
