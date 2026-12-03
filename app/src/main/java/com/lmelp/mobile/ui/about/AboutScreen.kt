@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lmelp.mobile.BuildConfig
+import com.lmelp.mobile.data.ecoute.scannerQrCodeDepuis
 import com.lmelp.mobile.data.model.AppUpdateState
 import com.lmelp.mobile.data.model.DataUpdateState
 import com.lmelp.mobile.data.model.DbInfoUi
@@ -140,7 +141,7 @@ fun AboutScreen(
         onEnregistrerCleEcoute = { base, cle -> cleEcouteViewModel?.enregistrerSaisie(base, cle) ?: false },
         onOublierCleEcoute = { cleEcouteViewModel?.oublier() },
         onAnnulerSaisieCleEcoute = { cleEcouteViewModel?.annulerSaisie() },
-        onScannerCleEcoute = { cleEcouteViewModel?.scannerQrCode() },
+        onScannerCleEcoute = { cleEcouteViewModel?.scannerQrCode(scannerQrCodeDepuis(context)) },
         modifier = modifier
     )
 }

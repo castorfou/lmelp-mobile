@@ -64,15 +64,15 @@ fun LmelpNavHost(
     val cleConfiguree = lecteurState.cleConfiguree
     // Tap sur un rond : pause/reprise si c'est le Passage du lecteur, sinon lancement (issue #210).
     // L'état est lu au moment du tap, pas à la composition.
-    fun toucher(passage: PassageEcoute, ecouter: (PassageEcoute) -> Unit) =
+    fun toucherRondDuLecteur(passage: PassageEcoute, ecouter: (PassageEcoute) -> Unit) =
         toucherRond(passage, lecteurViewModel.uiState.value, ecouter, lecteurViewModel::basculerLecture)
     // Fiche livre : une seule émission, pas de Passage suivant (issue #200)
     val onEcouterPassage: ((PassageEcoute) -> Unit)? =
-        if (cleConfiguree) { passage -> toucher(passage) { lecteurViewModel.ecouter(it) } } else null
+        if (cleConfiguree) { passage -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it) } } else null
     // Fiche émission : ses Passages servent à proposer le suivant (issue #200)
     val onEcouterPassageEmission: ((PassageEcoute, List<PassageEcoute>) -> Unit)? =
         if (cleConfiguree) {
-            { passage, passagesEmission -> toucher(passage) { lecteurViewModel.ecouter(it, passagesEmission) } }
+            { passage, passagesEmission -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it, passagesEmission) } }
         } else null
     val slideEnter = { slideInHorizontally { if (swipeDirection <= 0) it else -it } }
     val slideExit = { slideOutHorizontally { if (swipeDirection <= 0) -it else it } }

@@ -9,8 +9,8 @@ import com.lmelp.mobile.data.ecoute.CleEcouteValidation
 import com.lmelp.mobile.data.ecoute.ResultatScan
 import com.lmelp.mobile.data.ecoute.ScannerQrCode
 import com.lmelp.mobile.data.ecoute.parseLienEcoute
-import com.lmelp.mobile.data.ecoute.scannerIndisponible
 import com.lmelp.mobile.data.ecoute.validerCleEcoute
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,13 +34,12 @@ const val SCANNER_INDISPONIBLE = "Le scanner de QR code n'est pas disponible sur
  * dans l'appli (issue #209), saisie manuelle et oubli depuis l'écran À propos.
  * Partagé à l'échelle de l'activité.
  */
-class CleEcouteViewModel(
-    private val storage: CleEcouteStorage,
-    private val scanner: ScannerQrCode = scannerIndisponible
-) : ViewModel() {
+class CleEcouteViewModel(private val storage: CleEcouteStorage) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CleEcouteUiState())
     val uiState: StateFlow<CleEcouteUiState> = _uiState.asStateFlow()
+
+    private var scanEnCours: Job? = null
 
     init {
         viewModelScope.launch {
@@ -56,9 +55,12 @@ class CleEcouteViewModel(
     /**
      * Scan du QR code dans l'appli (issue #209) : même confirmation que le lien reçu.
      * Contrairement au lien, un QR code étranger est signalé ; une annulation ne change rien.
+     * [scanner] est fourni par l'écran au moment du tap : le ViewModel ne garde pas l'activité.
+     * Un tap pendant un scan en cours (double tap) est ignoré.
      */
-    fun scannerQrCode() {
-        viewModelScope.launch {
+    fun scannerQrCode(scanner: ScannerQrCode) {
+        if (scanEnCours?.isActive == true) return
+        scanEnCours = viewModelScope.launch {
             when (val scan = scanner.scanner()) {
                 is ResultatScan.Lu -> afficherValidation(parseLienEcoute(scan.texte.trim()))
                 ResultatScan.Annule -> Unit
@@ -109,11 +111,8 @@ class CleEcouteViewModel(
         viewModelScope.launch { storage.oublierCleEcoute() }
     }
 
-    class Factory(
-        private val storage: CleEcouteStorage,
-        private val scanner: ScannerQrCode
-    ) : ViewModelProvider.Factory {
+    class Factory(private val storage: CleEcouteStorage) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = CleEcouteViewModel(storage, scanner) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = CleEcouteViewModel(storage) as T
     }
 }

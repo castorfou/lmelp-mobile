@@ -9,6 +9,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.RequetePassage
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
+import com.lmelp.mobile.viewmodel.LecteurUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -349,6 +350,32 @@ class LecteurPassageViewModelTest {
         // La fin atteinte par le lecteur ne change rien.
         lecteur.emettre(EvenementLecteur.Termine)
         assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `apres avancer au-dela de la fin, le Termine du lecteur ne change pas l'etat`() = runTest(dispatcher) {
+        val suivant = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000, livreTitre = "Le Suivant")
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(passage, suivant))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = 58_000
+        vm.avancer()
+        val apresSaut = vm.uiState.value
+
+        // Le lecteur réel, amené en fin de clip par allerA, confirme la fin un peu plus tard.
+        lecteur.positionMs = 0
+        lecteur.emettre(EvenementLecteur.Termine)
+        advanceTimeBy(2_000)
+
+        assertEquals(
+            LecteurUiState(
+                passage = passage, etat = EtatLecture.Termine, positionMs = passage.dureeMs,
+                cleConfiguree = true, suivant = suivant
+            ),
+            apresSaut
+        )
+        assertEquals(apresSaut, vm.uiState.value)
     }
 
     @Test

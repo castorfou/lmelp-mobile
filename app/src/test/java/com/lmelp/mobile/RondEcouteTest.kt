@@ -1,5 +1,8 @@
 package com.lmelp.mobile
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.Color
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.ui.lecteur.ActionRond
@@ -7,11 +10,13 @@ import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.EtatRondEcoute
 import com.lmelp.mobile.ui.lecteur.BLEU_PASSAGE_VERIFIE
 import com.lmelp.mobile.ui.lecteur.OR_PASSAGE_VERIFIE
+import com.lmelp.mobile.ui.lecteur.affichageRondPassage
 import com.lmelp.mobile.ui.lecteur.etatRondEcoute
 import com.lmelp.mobile.ui.lecteur.styleRondEcoute
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Issue #210 : le rond ▶ d'un Passage reflète l'état du Lecteur de Passages. */
@@ -98,5 +103,47 @@ class RondEcouteTest {
         )
         assertEquals(Color.Red, style.fond)
         assertEquals("Mettre en pause le Passage", style.description)
+    }
+
+    // Icône et description du rond : une seule table, hors du composable
+
+    private fun style(affichage: AffichageRond, verifie: Boolean = false) =
+        styleRondEcoute(verifie = verifie, primaire = Color.Red, surPrimaire = Color.White, affichage = affichage)
+
+    @Test
+    fun `rond a l'arret, icone lecture`() {
+        assertEquals(Icons.Filled.PlayArrow, style(AffichageRond.Ecouter).symbole)
+        assertEquals("Écouter le Passage", style(AffichageRond.Ecouter).description)
+    }
+
+    @Test
+    fun `rond en lecture, icone pause`() {
+        assertEquals(Icons.Filled.Pause, style(AffichageRond.Pause).symbole)
+    }
+
+    @Test
+    fun `rond en chargement, pas d'icone mais un spinner decrit`() {
+        assertNull(style(AffichageRond.Chargement).symbole)
+        assertEquals("Chargement du Passage", style(AffichageRond.Chargement).description)
+    }
+
+    @Test
+    fun `rond d'un Passage verifie en chargement garde le suffixe`() {
+        assertEquals(
+            "Chargement du Passage — Passage vérifié",
+            style(AffichageRond.Chargement, verifie = true).description
+        )
+    }
+
+    // Fiches livre et émission : rond d'un Passage éventuel
+
+    @Test
+    fun `pas de Passage, rond a l'arret`() {
+        assertEquals(AffichageRond.Ecouter, affichageRondPassage(null, LecteurUiState(passage = passage, etat = EtatLecture.Lecture)))
+    }
+
+    @Test
+    fun `Passage du lecteur en lecture, rond en pause`() {
+        assertEquals(AffichageRond.Pause, affichageRondPassage(passage, LecteurUiState(passage = passage, etat = EtatLecture.Lecture)))
     }
 }

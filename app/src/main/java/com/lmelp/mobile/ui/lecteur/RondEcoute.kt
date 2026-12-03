@@ -32,6 +32,10 @@ fun etatRondEcoute(episodeId: String, livreId: String, lecteur: LecteurUiState):
     return EtatRondEcoute(affichage, ActionRond.BasculerLecture)
 }
 
+/** Rond du Passage éventuel d'une fiche (livre, émission) : ▶ s'il n'y a pas de Passage. */
+fun affichageRondPassage(passage: PassageEcoute?, lecteur: LecteurUiState): AffichageRond =
+    passage?.let { etatRondEcoute(it.episodeId, it.livreId, lecteur).affichage } ?: AffichageRond.Ecouter
+
 /**
  * Tap sur le rond de [passage] : décidé au moment du tap d'après l'état courant du lecteur,
  * pour qu'un tap reprenne là où une pause venue d'ailleurs (notification, casque) a arrêté.

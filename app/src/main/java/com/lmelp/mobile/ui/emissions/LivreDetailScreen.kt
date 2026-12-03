@@ -61,7 +61,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageEcoute
 import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
-import com.lmelp.mobile.ui.lecteur.etatRondEcoute
+import com.lmelp.mobile.ui.lecteur.affichageRondPassage
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import com.lmelp.mobile.viewmodel.LivreDetailViewModel
 
@@ -252,9 +252,7 @@ fun LivreDetailContent(
                     onEcouter = if (onEcouterPassage != null && passage != null) {
                         { onEcouterPassage(passage) }
                     } else null,
-                    affichageRond = passage?.let {
-                        etatRondEcoute(it.episodeId, it.livreId, lecteur).affichage
-                    } ?: AffichageRond.Ecouter
+                    affichageRond = affichageRondPassage(passage, lecteur)
                 )
             }
             items(groupe.avis, key = { it.id }) { avis ->

@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,13 +64,22 @@ val OR_PASSAGE_VERIFIE = Color(0xFFFFD700)
 /** Bord et icône du rond ▶ d'un Passage vérifié, étiquette « ✓ Passage vérifié » du lecteur. */
 val BLEU_PASSAGE_VERIFIE = Color(0xFF0D6EFD)
 
-/** Couleurs et description du rond ▶ ; [bord] null : pas de bord. */
-data class StyleRondEcoute(val fond: Color, val bord: Color?, val icone: Color, val description: String)
+/**
+ * Couleurs, icône et description du rond ▶ ; [bord] null : pas de bord ; [symbole] null :
+ * spinner de chargement à la place de l'icône.
+ */
+data class StyleRondEcoute(
+    val fond: Color,
+    val bord: Color?,
+    val icone: Color,
+    val description: String,
+    val symbole: ImageVector? = Icons.Filled.PlayArrow
+)
 
 /**
  * Rond ▶ d'un Passage (issue #211) : or bordé de bleu s'il est vérifié, sinon [primaire]
  * avec une icône [surPrimaire], comme avant. Les couleurs ne dépendent pas de [affichage]
- * (issue #210) : seule la description passe à « Mettre en pause » pendant la lecture.
+ * (issue #210) : seuls l'icône et la description suivent le Lecteur de Passages.
  */
 fun styleRondEcoute(
     verifie: Boolean,
@@ -77,14 +87,18 @@ fun styleRondEcoute(
     surPrimaire: Color,
     affichage: AffichageRond = AffichageRond.Ecouter
 ): StyleRondEcoute {
-    val action = if (affichage == AffichageRond.Pause) "Mettre en pause le Passage" else "Écouter le Passage"
+    val (symbole, action) = when (affichage) {
+        AffichageRond.Ecouter -> Icons.Filled.PlayArrow to "Écouter le Passage"
+        AffichageRond.Pause -> Icons.Filled.Pause to "Mettre en pause le Passage"
+        AffichageRond.Chargement -> null to "Chargement du Passage"
+    }
     return if (verifie) {
         StyleRondEcoute(
             fond = OR_PASSAGE_VERIFIE, bord = BLEU_PASSAGE_VERIFIE, icone = BLEU_PASSAGE_VERIFIE,
-            description = "$action — Passage vérifié"
+            description = "$action — Passage vérifié", symbole = symbole
         )
     } else {
-        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = action)
+        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = action, symbole = symbole)
     }
 }
 
@@ -240,18 +254,15 @@ fun BoutonEcouterPassage(
                 .let { if (style.bord != null) it.border(2.dp, style.bord, CircleShape) else it },
             contentAlignment = Alignment.Center
         ) {
-            when (affichage) {
-                AffichageRond.Chargement -> CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp).semantics { contentDescription = "Chargement du Passage" },
+            val symbole = style.symbole
+            if (symbole == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp).semantics { contentDescription = style.description },
                     color = style.icone,
                     strokeWidth = 2.dp
                 )
-                else -> Icon(
-                    if (affichage == AffichageRond.Pause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = style.description,
-                    tint = style.icone,
-                    modifier = Modifier.size(20.dp)
-                )
+            } else {
+                Icon(symbole, contentDescription = style.description, tint = style.icone, modifier = Modifier.size(20.dp))
             }
         }
     }

@@ -44,7 +44,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageEcoute
 import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
-import com.lmelp.mobile.ui.lecteur.etatRondEcoute
+import com.lmelp.mobile.ui.lecteur.affichageRondPassage
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import com.lmelp.mobile.viewmodel.EmissionsViewModel
 
@@ -160,8 +160,7 @@ fun EmissionDetailContent(
         return { lancer(passage, passagesEmission) }
     }
 
-    fun affichageRond(livre: LivreUi): AffichageRond =
-        livre.passage?.let { etatRondEcoute(it.episodeId, it.livreId, lecteur).affichage } ?: AffichageRond.Ecouter
+    fun affichageRond(livre: LivreUi): AffichageRond = affichageRondPassage(passageDe(livre), lecteur)
 
     Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(text = formatDateLong(emission.date), style = MaterialTheme.typography.bodyMedium)

@@ -20,6 +20,3 @@ sealed interface ResultatScan {
 fun interface ScannerQrCode {
     suspend fun scanner(): ResultatScan
 }
-
-/** Scanner par défaut quand aucun n'est fourni. */
-val scannerIndisponible = ScannerQrCode { ResultatScan.Indisponible }
