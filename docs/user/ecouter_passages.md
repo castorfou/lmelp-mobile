@@ -1,0 +1,23 @@
+# Écouter les Passages
+
+Un **Passage** est le moment d'une émission où les critiques parlent d'un livre. L'appli peut le lire directement, sans écouter toute l'émission.
+
+## Prérequis
+
+L'écoute demande une **clé d'écoute**, à configurer une fois dans l'écran **À propos** : scanner le QR code de la page « Configuration mobile » de lmelp, ou saisir la clé à la main. Sans clé, aucun rond ▶ n'apparaît.
+
+## Lancer un Passage
+
+- Sur la **fiche d'une émission**, un rond ▶ précède chaque livre qui a un Passage.
+- Sur la **fiche d'un livre**, un rond ▶ précède chaque émission où le livre a un Passage.
+
+Appuyer sur le rond ouvre le lecteur en bas de l'écran (lecture/pause, position, fermer). L'écoute continue écran éteint, avec les commandes dans la notification.
+
+## Passages vérifiés
+
+Un Passage **vérifié** a été contrôlé dans le back-office : ses bornes ont été confirmées à la main, ou toute l'émission a été validée.
+
+- Son rond ▶ est **doré, bordé de bleu**, au lieu de la couleur habituelle.
+- Dans le lecteur, l'étiquette **« ✓ Passage vérifié »** remplace le drapeau qui sert à signaler un Passage mal découpé.
+
+Sur un Passage non vérifié, le drapeau permet de signaler un début ou une fin mal placés, ou un mauvais livre.
