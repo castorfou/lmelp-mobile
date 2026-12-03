@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lmelp.mobile.data.ecoute.bornerPosition
@@ -63,17 +65,25 @@ data class StyleRondEcoute(val fond: Color, val bord: Color?, val icone: Color, 
 
 /**
  * Rond ▶ d'un Passage (issue #211) : or bordé de bleu s'il est vérifié, sinon [primaire]
- * avec une icône [surPrimaire], comme avant.
+ * avec une icône [surPrimaire], comme avant. Les couleurs ne dépendent pas de [affichage]
+ * (issue #210) : seule la description passe à « Mettre en pause » pendant la lecture.
  */
-fun styleRondEcoute(verifie: Boolean, primaire: Color, surPrimaire: Color): StyleRondEcoute =
-    if (verifie) {
+fun styleRondEcoute(
+    verifie: Boolean,
+    primaire: Color,
+    surPrimaire: Color,
+    affichage: AffichageRond = AffichageRond.Ecouter
+): StyleRondEcoute {
+    val action = if (affichage == AffichageRond.Pause) "Mettre en pause le Passage" else "Écouter le Passage"
+    return if (verifie) {
         StyleRondEcoute(
             fond = OR_PASSAGE_VERIFIE, bord = BLEU_PASSAGE_VERIFIE, icone = BLEU_PASSAGE_VERIFIE,
-            description = "Écouter le Passage — Passage vérifié"
+            description = "$action — Passage vérifié"
         )
     } else {
-        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = "Écouter le Passage")
+        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = action)
     }
+}
 
 /** Le bouton « Signaler » n'est proposé que sur un Passage non vérifié (issue #211). */
 fun peutSignaler(state: LecteurUiState): Boolean = state.passage?.verifie == false
@@ -191,14 +201,21 @@ private fun BoutonLecture(etat: EtatLecture, onClick: () -> Unit) {
 
 /**
  * Rond ▶ devant un livre ou une émission dont le Passage est écoutable (issue #199),
- * doré si le Passage est vérifié (issue #211, [styleRondEcoute]).
+ * doré si le Passage est vérifié (issue #211, [styleRondEcoute]). [affichage] reflète le
+ * Lecteur de Passages (issue #210, [etatRondEcoute]) : ⏸ en lecture, spinner au chargement.
  */
 @Composable
-fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier, verifie: Boolean = false) {
+fun BoutonEcouterPassage(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    verifie: Boolean = false,
+    affichage: AffichageRond = AffichageRond.Ecouter
+) {
     val style = styleRondEcoute(
         verifie = verifie,
         primaire = MaterialTheme.colorScheme.primary,
-        surPrimaire = MaterialTheme.colorScheme.onPrimary
+        surPrimaire = MaterialTheme.colorScheme.onPrimary,
+        affichage = affichage
     )
     IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
         Box(
@@ -209,12 +226,19 @@ fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier, ver
                 .let { if (style.bord != null) it.border(2.dp, style.bord, CircleShape) else it },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Filled.PlayArrow,
-                contentDescription = style.description,
-                tint = style.icone,
-                modifier = Modifier.size(20.dp)
-            )
+            when (affichage) {
+                AffichageRond.Chargement -> CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp).semantics { contentDescription = "Chargement du Passage" },
+                    color = style.icone,
+                    strokeWidth = 2.dp
+                )
+                else -> Icon(
+                    if (affichage == AffichageRond.Pause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = style.description,
+                    tint = style.icone,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

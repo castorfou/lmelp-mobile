@@ -542,6 +542,8 @@ items(avisDuCritique, key = { it.avisId })
 
 **Passage vérifié** (issue #211, règle de back-office-lmelp#446) : figé (`passages.fige`) ou émission validée (`episodes.passages_valides_le`). MongoDB ne stocke pas ce résultat : `export_passages` le calcule dans `passages.verifie` (schéma 11). Rond ▶ doré (`styleRondEcoute`, `BoutonEcouterPassage(verifie = …)`) ; dans le lecteur, l'étiquette « ✓ Passage vérifié » remplace le drapeau Signaler (`peutSignaler`). Pas de tests Compose dans le projet : garder la logique visuelle dans des fonctions pures.
 
+**Rond ▶ = état du lecteur** (issue #210, `ui/lecteur/RondEcoute.kt`) : `etatRondEcoute(episodeId, livreId, LecteurUiState)` reconnaît le Passage du lecteur par sa clé (`episodeId`, `livreId`) seule, jamais par égalité de `PassageEcoute`, et donne l'icône (▶, ⏸, spinner) et l'action (`ecouter()` ou `basculerLecture()`). `toucherRond` lit l'état au moment du tap (`Navigation.kt`), pas à la composition. Le style or/bleu d'un Passage vérifié ne change pas, seule la description d'accessibilité.
+
 ## Écosystème lmelp : schéma à tenir à jour
 
 [docs/ecosysteme.md](docs/ecosysteme.md) (issue #178) décrit qui alimente qui dans la stack lmelp (Radio France, Automatisch, back-office-lmelp, PGX, Babelio, Calibre, `lmelp-export`, lmelp-pap et ses sources (INA, Wayback Machine), releases GitHub, appli, ntfy) et ce qui déclenche chaque flux : schémas « Mise à jour des données » et « Mise à jour du code », plus le tableau des déclencheurs.
