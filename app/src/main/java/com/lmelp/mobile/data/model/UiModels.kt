@@ -43,7 +43,9 @@ data class PassageUi(
     val debutMs: Long,
     val finMs: Long,
     /** Chemin relatif de l'audio intégral de l'épisode sur lmelp-streaming (issue #199). */
-    val audioRelFilename: String? = null
+    val audioRelFilename: String? = null,
+    /** Passage vérifié dans le back-office : rond doré, pas de signalement (issue #211). */
+    val verifie: Boolean = false
 ) {
     val dureeMs: Long get() = finMs - debutMs
 }
@@ -297,5 +299,5 @@ sealed class AppUpdateState {
 
 fun PassageEntity.toUi(audioRelFilename: String? = null) = PassageUi(
     episodeId = episodeId, livreId = livreId, debutMs = debutMs, finMs = finMs,
-    audioRelFilename = audioRelFilename
+    audioRelFilename = audioRelFilename, verifie = verifie != 0
 )

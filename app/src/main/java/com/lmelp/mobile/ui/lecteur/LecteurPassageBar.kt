@@ -1,6 +1,7 @@
 package com.lmelp.mobile.ui.lecteur
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lmelp.mobile.data.ecoute.bornerPosition
@@ -49,6 +51,32 @@ fun libelleSuivant(state: LecteurUiState): String? {
     val suivant = state.suivant ?: return null
     return "Suivant : ${suivant.livreTitre}"
 }
+
+/** Fond du rond ▶ d'un Passage vérifié (issue #211), même or que lmelp (back-office-lmelp#446). */
+val OR_PASSAGE_VERIFIE = Color(0xFFFFD700)
+
+/** Bord et icône du rond ▶ d'un Passage vérifié, étiquette « ✓ Passage vérifié » du lecteur. */
+val BLEU_PASSAGE_VERIFIE = Color(0xFF0D6EFD)
+
+/** Couleurs et description du rond ▶ ; [bord] null : pas de bord. */
+data class StyleRondEcoute(val fond: Color, val bord: Color?, val icone: Color, val description: String)
+
+/**
+ * Rond ▶ d'un Passage (issue #211) : or bordé de bleu s'il est vérifié, sinon [primaire]
+ * avec une icône [surPrimaire], comme avant.
+ */
+fun styleRondEcoute(verifie: Boolean, primaire: Color, surPrimaire: Color): StyleRondEcoute =
+    if (verifie) {
+        StyleRondEcoute(
+            fond = OR_PASSAGE_VERIFIE, bord = BLEU_PASSAGE_VERIFIE, icone = BLEU_PASSAGE_VERIFIE,
+            description = "Écouter le Passage — Passage vérifié"
+        )
+    } else {
+        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = "Écouter le Passage")
+    }
+
+/** Le bouton « Signaler » n'est proposé que sur un Passage non vérifié (issue #211). */
+fun peutSignaler(state: LecteurUiState): Boolean = state.passage?.verifie == false
 
 internal fun minutesSecondes(ms: Long): String {
     val secondes = ms / 1000
@@ -104,7 +132,15 @@ fun LecteurPassageBar(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (onSignaler != null) {
+                if (passage.verifie) {
+                    Text(
+                        text = "✓ Passage vérifié",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BLEU_PASSAGE_VERIFIE,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+                    )
+                } else if (onSignaler != null && peutSignaler(state)) {
                     IconButton(onClick = onSignaler) {
                         Icon(Icons.Outlined.Flag, contentDescription = "Signaler un Passage mal découpé")
                     }
@@ -153,21 +189,30 @@ private fun BoutonLecture(etat: EtatLecture, onClick: () -> Unit) {
     }
 }
 
-/** Rond ▶ devant un livre ou une émission dont le Passage est écoutable (issue #199). */
+/**
+ * Rond ▶ devant un livre ou une émission dont le Passage est écoutable (issue #199),
+ * doré si le Passage est vérifié (issue #211, [styleRondEcoute]).
+ */
 @Composable
-fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier, verifie: Boolean = false) {
+    val style = styleRondEcoute(
+        verifie = verifie,
+        primaire = MaterialTheme.colorScheme.primary,
+        surPrimaire = MaterialTheme.colorScheme.onPrimary
+    )
     IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
         Box(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(style.fond)
+                .let { if (style.bord != null) it.border(2.dp, style.bord, CircleShape) else it },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Filled.PlayArrow,
-                contentDescription = "Écouter le Passage",
-                tint = MaterialTheme.colorScheme.onPrimary,
+                contentDescription = style.description,
+                tint = style.icone,
                 modifier = Modifier.size(20.dp)
             )
         }

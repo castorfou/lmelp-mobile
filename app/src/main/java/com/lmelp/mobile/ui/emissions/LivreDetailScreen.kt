@@ -263,7 +263,7 @@ fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit, onEcoute
             .padding(start = if (onEcouter != null) 4.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        onEcouter?.let { BoutonEcouterPassage(onClick = it) }
+        onEcouter?.let { BoutonEcouterPassage(onClick = it, verifie = groupe.passage?.verifie == true) }
         EmissionGroupHeaderTextes(groupe)
     }
 }
