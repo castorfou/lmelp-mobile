@@ -2,6 +2,8 @@ package com.lmelp.mobile
 
 import com.lmelp.mobile.data.ecoute.CleEcoute
 import com.lmelp.mobile.data.ecoute.CleEcouteStorage
+import com.lmelp.mobile.data.ecoute.ResultatScan
+import com.lmelp.mobile.data.ecoute.ScannerQrCode
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +24,10 @@ private class FakeCleEcouteStorage(initiale: CleEcoute? = null) : CleEcouteStora
     override val cleEcoute: Flow<CleEcoute?> = valeur
     override suspend fun enregistrerCleEcoute(cleEcoute: CleEcoute) { valeur.value = cleEcoute }
     override suspend fun oublierCleEcoute() { valeur.value = null }
+}
+
+private class FakeScanner(private val resultat: ResultatScan) : ScannerQrCode {
+    override suspend fun scanner(): ResultatScan = resultat
 }
 
 /** Issue #198 : réception du lien du QR code, confirmation, saisie manuelle et oubli. */
@@ -125,5 +131,56 @@ class CleEcouteViewModelTest {
         vm.enregistrerSaisie(base, "")
         vm.annulerSaisie()
         assertNull(vm.uiState.value.erreurSaisie)
+    }
+
+    // Issue #209 : bouton « Scanner le QR code »
+
+    @Test
+    fun `QR code scanne valide demande une confirmation sans rien enregistrer`() {
+        val storage = FakeCleEcouteStorage()
+        val vm = CleEcouteViewModel(storage, FakeScanner(ResultatScan.Lu(lien)))
+        vm.scannerQrCode()
+        assertEquals(CleEcoute(base, cle), vm.uiState.value.lienAConfirmer)
+        assertNull(vm.uiState.value.erreurLien)
+        assertNull(storage.valeur.value)
+    }
+
+    @Test
+    fun `QR code d'une cle invalide affiche le motif`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage(), FakeScanner(ResultatScan.Lu("lmelp://ecoute?base=http%3A%2F%2Fx.fr&cle=$cle")))
+        vm.scannerQrCode()
+        assertEquals("L'adresse doit commencer par https://", vm.uiState.value.erreurLien)
+        assertNull(vm.uiState.value.lienAConfirmer)
+    }
+
+    @Test
+    fun `QR code qui n'est pas un lien de cle d'ecoute affiche une erreur`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage(), FakeScanner(ResultatScan.Lu("https://exemple.fr")))
+        vm.scannerQrCode()
+        assertEquals(
+            "Ce QR code n'est pas celui de la page « Configuration mobile » de lmelp.",
+            vm.uiState.value.erreurLien
+        )
+        assertNull(vm.uiState.value.lienAConfirmer)
+    }
+
+    @Test
+    fun `scan annule ne change rien`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage(), FakeScanner(ResultatScan.Annule))
+        val avant = vm.uiState.value
+        vm.scannerQrCode()
+        assertEquals(avant, vm.uiState.value)
+    }
+
+    @Test
+    fun `scanner indisponible renvoie a la saisie a la main`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage(), FakeScanner(ResultatScan.Indisponible))
+        vm.scannerQrCode()
+        assertEquals(
+            "Le scanner de QR code n'est pas disponible sur ce téléphone (services Google Play). " +
+                "Saisissez l'adresse et la clé à la main.",
+            vm.uiState.value.erreurLien
+        )
+        assertNull(vm.uiState.value.lienAConfirmer)
     }
 }

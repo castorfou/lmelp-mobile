@@ -27,6 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lmelp.mobile.ui.about.CleEcouteDialogs
 import com.lmelp.mobile.ui.theme.LmelpTheme
+import com.lmelp.mobile.data.ecoute.GmsScannerQrCode
 import com.lmelp.mobile.player.MediaControllerLecteurAudio
 import com.lmelp.mobile.ui.lecteur.LecteurPassageBar
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
@@ -39,7 +40,11 @@ class MainActivity : ComponentActivity() {
 
     /** Partagé entre le lien lmelp://ecoute reçu ici et l'écran À propos (issue #198). */
     private val cleEcouteViewModel: CleEcouteViewModel by viewModels {
-        CleEcouteViewModel.Factory((application as LmelpApp).userPreferencesRepository)
+        CleEcouteViewModel.Factory(
+            storage = (application as LmelpApp).userPreferencesRepository,
+            // Contexte applicatif : le ViewModel survit à l'activité (issue #209)
+            scanner = GmsScannerQrCode(applicationContext)
+        )
     }
 
     /** Lecteur de Passage fixé en bas d'écran, qui survit à la navigation (issue #199). */

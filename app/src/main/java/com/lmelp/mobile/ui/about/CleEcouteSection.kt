@@ -22,14 +22,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.lmelp.mobile.data.ecoute.CleEcoute
 import com.lmelp.mobile.viewmodel.CleEcouteUiState
 
 /** Clé affichée sans être révélée : « •••• » puis ses 4 derniers caractères. */
 fun masquerCle(cle: String): String = "••••" + cle.takeLast(4)
 
+/** Textes de la section « Écoute des Passages », selon qu'une clé est enregistrée (issue #209). */
+data class LibellesCleEcoute(
+    val texte: String,
+    val scanner: String,
+    val saisie: String,
+    val oubliPossible: Boolean
+)
+
+fun libellesCleEcoute(cleEnregistree: CleEcoute?): LibellesCleEcoute =
+    if (cleEnregistree != null) {
+        LibellesCleEcoute(
+            texte = "Clé d'écoute enregistrée pour ${cleEnregistree.base} (${masquerCle(cleEnregistree.cle)})",
+            scanner = "Scanner un nouveau QR code",
+            saisie = "Modifier",
+            oubliPossible = true
+        )
+    } else {
+        LibellesCleEcoute(
+            texte = "Aucune clé d'écoute. Scannez le QR code de la page « Configuration mobile » de lmelp, " +
+                "ou saisissez l'adresse et la clé.",
+            scanner = "Scanner le QR code",
+            saisie = "Saisir à la main",
+            oubliPossible = false
+        )
+    }
+
 /**
- * Section « Écoute des Passages » de l'écran À propos (issue #198) : état de la clé,
- * saisie manuelle en secours du QR code, et oubli.
+ * Section « Écoute des Passages » de l'écran À propos (issues #198, #209) : état de la clé,
+ * scan du QR code dans l'appli, saisie manuelle en secours, et oubli.
  */
 @Composable
 fun CleEcouteSection(
@@ -38,27 +65,20 @@ fun CleEcouteSection(
     onEnregistrer: (base: String, cle: String) -> Boolean,
     onOublier: () -> Unit,
     onAnnulerSaisie: () -> Unit = {},
+    onScanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var saisieOuverte by rememberSaveable { mutableStateOf(false) }
     val cleEnregistree = state.cleEnregistree
+    val libelles = libellesCleEcoute(cleEnregistree)
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Écoute des Passages", style = MaterialTheme.typography.titleMedium)
-        if (cleEnregistree != null) {
-            Text(
-                text = "Clé d'écoute enregistrée pour ${cleEnregistree.base} (${masquerCle(cleEnregistree.cle)})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Text(
-                text = "Aucune clé d'écoute. Scannez avec l'appareil photo le QR code de la page " +
-                    "« Configuration mobile » de lmelp, ou saisissez l'adresse et la clé.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = libelles.texte,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         if (saisieOuverte) {
             SaisieCleEcoute(
@@ -71,11 +91,10 @@ fun CleEcouteSection(
                 }
             )
         } else {
+            Button(onClick = onScanner) { Text(libelles.scanner) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { saisieOuverte = true }) {
-                    Text(if (cleEnregistree != null) "Modifier" else "Saisir à la main")
-                }
-                if (cleEnregistree != null) {
+                OutlinedButton(onClick = { saisieOuverte = true }) { Text(libelles.saisie) }
+                if (libelles.oubliPossible) {
                     OutlinedButton(onClick = onOublier) { Text("Oublier la clé") }
                 }
             }

@@ -173,6 +173,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     // Lecture en arrière-plan : MediaSessionService + MediaController (issue #201)
     implementation(libs.androidx.media3.session)
+    // Scan du QR code de la clé d'écoute par les services Google Play, sans permission caméra (issue #209)
+    implementation(libs.play.services.code.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
