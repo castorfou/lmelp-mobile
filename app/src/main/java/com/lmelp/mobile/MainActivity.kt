@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
 
     /** Partagé entre le lien lmelp://ecoute reçu ici et l'écran À propos (issue #198). */
     private val cleEcouteViewModel: CleEcouteViewModel by viewModels {
-        CleEcouteViewModel.Factory((application as LmelpApp).userPreferencesRepository)
+        CleEcouteViewModel.Factory(storage = (application as LmelpApp).userPreferencesRepository)
     }
 
     /** Lecteur de Passage fixé en bas d'écran, qui survit à la navigation (issue #199). */
@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
                                     onBasculerLecture = lecteurViewModel::basculerLecture,
                                     onFermer = lecteurViewModel::fermer,
                                     onEcouterSuivant = lecteurViewModel::ecouterSuivant,
+                                    onReculer = lecteurViewModel::reculer,
+                                    onAvancer = lecteurViewModel::avancer,
                                     onSignaler = {
                                         lecteurState.passage?.let { signalementViewModel.ouvrir(it, lecteurState.positionMs) }
                                     },

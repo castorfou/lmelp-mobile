@@ -2,7 +2,10 @@ package com.lmelp.mobile
 
 import com.lmelp.mobile.data.ecoute.CleEcoute
 import com.lmelp.mobile.data.ecoute.CleEcouteStorage
+import com.lmelp.mobile.data.ecoute.ResultatScan
+import com.lmelp.mobile.data.ecoute.ScannerQrCode
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +25,10 @@ private class FakeCleEcouteStorage(initiale: CleEcoute? = null) : CleEcouteStora
     override val cleEcoute: Flow<CleEcoute?> = valeur
     override suspend fun enregistrerCleEcoute(cleEcoute: CleEcoute) { valeur.value = cleEcoute }
     override suspend fun oublierCleEcoute() { valeur.value = null }
+}
+
+private class FakeScanner(private val resultat: ResultatScan) : ScannerQrCode {
+    override suspend fun scanner(): ResultatScan = resultat
 }
 
 /** Issue #198 : réception du lien du QR code, confirmation, saisie manuelle et oubli. */
@@ -125,5 +132,79 @@ class CleEcouteViewModelTest {
         vm.enregistrerSaisie(base, "")
         vm.annulerSaisie()
         assertNull(vm.uiState.value.erreurSaisie)
+    }
+
+    // Issue #209 : bouton « Scanner le QR code »
+
+    @Test
+    fun `QR code scanne valide demande une confirmation sans rien enregistrer`() {
+        val storage = FakeCleEcouteStorage()
+        val vm = CleEcouteViewModel(storage)
+        vm.scannerQrCode(FakeScanner(ResultatScan.Lu(lien)))
+        assertEquals(CleEcoute(base, cle), vm.uiState.value.lienAConfirmer)
+        assertNull(vm.uiState.value.erreurLien)
+        assertNull(storage.valeur.value)
+    }
+
+    @Test
+    fun `QR code d'une cle invalide affiche le motif`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        vm.scannerQrCode(FakeScanner(ResultatScan.Lu("lmelp://ecoute?base=http%3A%2F%2Fx.fr&cle=$cle")))
+        assertEquals("L'adresse doit commencer par https://", vm.uiState.value.erreurLien)
+        assertNull(vm.uiState.value.lienAConfirmer)
+    }
+
+    @Test
+    fun `QR code qui n'est pas un lien de cle d'ecoute affiche une erreur`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        vm.scannerQrCode(FakeScanner(ResultatScan.Lu("https://exemple.fr")))
+        assertEquals(
+            "Ce QR code n'est pas celui de la page « Configuration mobile » de lmelp.",
+            vm.uiState.value.erreurLien
+        )
+        assertNull(vm.uiState.value.lienAConfirmer)
+    }
+
+    @Test
+    fun `scan annule ne change rien`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        val avant = vm.uiState.value
+        vm.scannerQrCode(FakeScanner(ResultatScan.Annule))
+        assertEquals(avant, vm.uiState.value)
+    }
+
+    @Test
+    fun `double tap sur Scanner ne lance qu'un scan`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        val scanEnCours = CompletableDeferred<ResultatScan>()
+        var scansLances = 0
+        val scanner = ScannerQrCode { scansLances++; scanEnCours.await() }
+        vm.scannerQrCode(scanner)
+        vm.scannerQrCode(scanner)
+        assertEquals(1, scansLances)
+        scanEnCours.complete(ResultatScan.Lu(lien))
+        assertEquals(CleEcoute(base, cle), vm.uiState.value.lienAConfirmer)
+    }
+
+    @Test
+    fun `apres un scan termine, un nouveau scan est possible`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        var scansLances = 0
+        val scanner = ScannerQrCode { scansLances++; ResultatScan.Annule }
+        vm.scannerQrCode(scanner)
+        vm.scannerQrCode(scanner)
+        assertEquals(2, scansLances)
+    }
+
+    @Test
+    fun `scanner indisponible renvoie a la saisie a la main`() {
+        val vm = CleEcouteViewModel(FakeCleEcouteStorage())
+        vm.scannerQrCode(FakeScanner(ResultatScan.Indisponible))
+        assertEquals(
+            "Le scanner de QR code n'est pas disponible sur ce téléphone (services Google Play). " +
+                "Saisissez l'adresse et la clé à la main.",
+            vm.uiState.value.erreurLien
+        )
+        assertNull(vm.uiState.value.lienAConfirmer)
     }
 }

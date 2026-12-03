@@ -59,7 +59,10 @@ import com.lmelp.mobile.ui.components.NoteBadge
 import com.lmelp.mobile.ui.components.PassageIndicator
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageEcoute
+import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
+import com.lmelp.mobile.ui.lecteur.affichageRondPassage
+import com.lmelp.mobile.viewmodel.LecteurUiState
 import com.lmelp.mobile.viewmodel.LivreDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +75,9 @@ fun LivreDetailScreen(
     onAuteurClick: (String) -> Unit = {},
     onCritiqueClick: (String) -> Unit = {},
     /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
-    onEcouterPassage: ((PassageEcoute) -> Unit)? = null
+    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
+    /** État du Lecteur de Passages : le rond du Passage en cours affiche ⏸ (issue #210). */
+    lecteur: LecteurUiState = LecteurUiState()
 ) {
     val viewModel: LivreDetailViewModel = viewModel(
         factory = LivreDetailViewModel.Factory(repository, livreId)
@@ -100,6 +105,7 @@ fun LivreDetailScreen(
                 onAuteurClick = onAuteurClick,
                 onCritiqueClick = onCritiqueClick,
                 onEcouterPassage = onEcouterPassage,
+                lecteur = lecteur,
                 modifier = Modifier.padding(padding)
             )
             else -> EmptyState("Livre introuvable", Modifier.padding(padding))
@@ -114,6 +120,7 @@ fun LivreDetailContent(
     onAuteurClick: (String) -> Unit = {},
     onCritiqueClick: (String) -> Unit = {},
     onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
+    lecteur: LecteurUiState = LecteurUiState(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -244,7 +251,8 @@ fun LivreDetailContent(
                     onClick = { onEmissionClick(groupe.emissionId) },
                     onEcouter = if (onEcouterPassage != null && passage != null) {
                         { onEcouterPassage(passage) }
-                    } else null
+                    } else null,
+                    affichageRond = affichageRondPassage(passage, lecteur)
                 )
             }
             items(groupe.avis, key = { it.id }) { avis ->
@@ -255,7 +263,12 @@ fun LivreDetailContent(
 }
 
 @Composable
-fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit, onEcouter: (() -> Unit)? = null) {
+fun EmissionGroupHeader(
+    groupe: AvisParEmissionUi,
+    onClick: () -> Unit,
+    onEcouter: (() -> Unit)? = null,
+    affichageRond: AffichageRond = AffichageRond.Ecouter
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -263,7 +276,9 @@ fun EmissionGroupHeader(groupe: AvisParEmissionUi, onClick: () -> Unit, onEcoute
             .padding(start = if (onEcouter != null) 4.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        onEcouter?.let { BoutonEcouterPassage(onClick = it, verifie = groupe.passage?.verifie == true) }
+        onEcouter?.let {
+            BoutonEcouterPassage(onClick = it, verifie = groupe.passage?.verifie == true, affichage = affichageRond)
+        }
         EmissionGroupHeaderTextes(groupe)
     }
 }

@@ -9,6 +9,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.RequetePassage
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
+import com.lmelp.mobile.viewmodel.LecteurUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ private class FakeLecteurAudio : LecteurAudio {
     var pauses = 0
     var reprises = 0
     var arrets = 0
+    val sauts = mutableListOf<Long>()
     override var positionMs: Long = 0
     private var ecouteur: (EvenementLecteur) -> Unit = {}
 
@@ -40,6 +42,7 @@ private class FakeLecteurAudio : LecteurAudio {
     override fun pause() { pauses++ }
     override fun reprendre() { reprises++ }
     override fun arreter() { arrets++ }
+    override fun allerA(positionMs: Long) { sauts += positionMs; this.positionMs = positionMs }
     override fun liberer() {}
 
     fun emettre(evenement: EvenementLecteur) = ecouteur(evenement)
@@ -292,5 +295,100 @@ class LecteurPassageViewModelTest {
         val vm = viewModel()
         runCurrent()
         assertTrue(vm.uiState.value.cleConfiguree)
+    }
+
+    @Test
+    fun `en lecture, avancer et reculer de 10 s deplacent la position`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = 30_000
+
+        vm.avancer()
+        assertEquals(listOf(40_000L), lecteur.sauts)
+        assertEquals(40_000L, vm.uiState.value.positionMs)
+        assertEquals(EtatLecture.Lecture, vm.uiState.value.etat)
+
+        vm.reculer()
+        assertEquals(listOf(40_000L, 30_000L), lecteur.sauts)
+        assertEquals(30_000L, vm.uiState.value.positionMs)
+        vm.fermer()
+    }
+
+    @Test
+    fun `en pause, reculer pres du debut ramene a 0 00 et reste en pause`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = 4_000
+        lecteur.emettre(EvenementLecteur.EnPause)
+
+        vm.reculer()
+
+        assertEquals(listOf(0L), lecteur.sauts)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertEquals(EtatLecture.Pause, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `avancer au-dela de la fin termine le Passage et propose le suivant`() = runTest(dispatcher) {
+        val suivant = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000, livreTitre = "Le Suivant")
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(passage, suivant))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = 58_000
+
+        vm.avancer()
+
+        assertEquals(listOf(passage.dureeMs), lecteur.sauts)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+        assertEquals(passage.dureeMs, vm.uiState.value.positionMs)
+        assertEquals(suivant, vm.uiState.value.suivant)
+        // La fin atteinte par le lecteur ne change rien.
+        lecteur.emettre(EvenementLecteur.Termine)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `apres avancer au-dela de la fin, le Termine du lecteur ne change pas l'etat`() = runTest(dispatcher) {
+        val suivant = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000, livreTitre = "Le Suivant")
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage, passagesEmission = listOf(passage, suivant))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = 58_000
+        vm.avancer()
+        val apresSaut = vm.uiState.value
+
+        // Le lecteur réel, amené en fin de clip par allerA, confirme la fin un peu plus tard.
+        lecteur.positionMs = 0
+        lecteur.emettre(EvenementLecteur.Termine)
+        advanceTimeBy(2_000)
+
+        assertEquals(
+            LecteurUiState(
+                passage = passage, etat = EtatLecture.Termine, positionMs = passage.dureeMs,
+                cleConfiguree = true, suivant = suivant
+            ),
+            apresSaut
+        )
+        assertEquals(apresSaut, vm.uiState.value)
+    }
+
+    @Test
+    fun `pendant le chargement et en erreur, avancer et reculer ne font rien`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        vm.avancer()
+        vm.reculer()
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.PasDeReseau))
+        vm.avancer()
+        vm.reculer()
+
+        assertTrue(lecteur.sauts.isEmpty())
     }
 }

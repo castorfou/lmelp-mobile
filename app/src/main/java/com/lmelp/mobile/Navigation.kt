@@ -28,6 +28,7 @@ import com.lmelp.mobile.ui.search.SearchScreen
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.ui.lecteur.toucherRond
 
 object Routes {
     const val HOME = "home"
@@ -61,12 +62,18 @@ fun LmelpNavHost(
     // Sans clé d'écoute, pas de rond ▶ sur les fiches (issue #199)
     val lecteurState by lecteurViewModel.uiState.collectAsStateWithLifecycle()
     val cleConfiguree = lecteurState.cleConfiguree
+    // Tap sur un rond : pause/reprise si c'est le Passage du lecteur, sinon lancement (issue #210).
+    // L'état est lu au moment du tap, pas à la composition.
+    fun toucherRondDuLecteur(passage: PassageEcoute, ecouter: (PassageEcoute) -> Unit) =
+        toucherRond(passage, lecteurViewModel.uiState.value, ecouter, lecteurViewModel::basculerLecture)
     // Fiche livre : une seule émission, pas de Passage suivant (issue #200)
     val onEcouterPassage: ((PassageEcoute) -> Unit)? =
-        if (cleConfiguree) { passage -> lecteurViewModel.ecouter(passage) } else null
+        if (cleConfiguree) { passage -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it) } } else null
     // Fiche émission : ses Passages servent à proposer le suivant (issue #200)
     val onEcouterPassageEmission: ((PassageEcoute, List<PassageEcoute>) -> Unit)? =
-        if (cleConfiguree) lecteurViewModel::ecouter else null
+        if (cleConfiguree) {
+            { passage, passagesEmission -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it, passagesEmission) } }
+        } else null
     val slideEnter = { slideInHorizontally { if (swipeDirection <= 0) it else -it } }
     val slideExit = { slideOutHorizontally { if (swipeDirection <= 0) -it else it } }
 
@@ -120,7 +127,8 @@ fun LmelpNavHost(
                 repository = app.emissionsRepository,
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) },
                 onBack = { navController.popBackStack() },
-                onEcouterPassage = onEcouterPassageEmission
+                onEcouterPassage = onEcouterPassageEmission,
+                lecteur = lecteurState
             )
         }
 
@@ -136,7 +144,8 @@ fun LmelpNavHost(
                 onEmissionClick = { navController.navigate(Routes.emissionDetail(it)) },
                 onAuteurClick = { navController.navigate(Routes.auteurDetail(it)) },
                 onCritiqueClick = { navController.navigate(Routes.critiqueDetail(it)) },
-                onEcouterPassage = onEcouterPassage
+                onEcouterPassage = onEcouterPassage,
+                lecteur = lecteurState
             )
         }
 

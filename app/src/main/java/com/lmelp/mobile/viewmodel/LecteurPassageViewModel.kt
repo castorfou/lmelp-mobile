@@ -9,8 +9,11 @@ import com.lmelp.mobile.data.ecoute.EvenementLecteur
 import com.lmelp.mobile.data.ecoute.LecteurAudio
 import com.lmelp.mobile.data.ecoute.MESSAGE_SANS_CLE
 import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.data.ecoute.SAUT_LECTURE_MS
+import com.lmelp.mobile.data.ecoute.SautPassage
 import com.lmelp.mobile.data.ecoute.passageSuivant
 import com.lmelp.mobile.data.ecoute.requetePassage
+import com.lmelp.mobile.data.ecoute.sautDansPassage
 import com.lmelp.mobile.data.remote.DEFAULT_RETRY_DELAYS_MS
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -44,6 +47,9 @@ data class LecteurUiState(
     /** Passage proposé à la fin du Passage courant (issue #200), null s'il n'y en a pas. */
     val suivant: PassageEcoute? = null
 )
+
+/** Reculer / avancer de 10 s (issue #208) : en lecture comme en pause, pas pendant le chargement, en erreur ni à la fin. */
+fun sautsActifs(etat: EtatLecture): Boolean = etat == EtatLecture.Lecture || etat == EtatLecture.Pause
 
 private const val INTERVALLE_POSITION_MS = 500L
 
@@ -113,6 +119,29 @@ class LecteurPassageViewModel(
             }
             is EtatLecture.Erreur -> lancer(passage, etat.positionMs)
             EtatLecture.Chargement -> Unit
+        }
+    }
+
+    /** Recul de 10 s (issue #208), jamais avant le début du Passage. */
+    fun reculer() = sauter(-SAUT_LECTURE_MS)
+
+    /** Avance de 10 s (issue #208) ; au-delà de la fin, le Passage est terminé. */
+    fun avancer() = sauter(SAUT_LECTURE_MS)
+
+    private fun sauter(deltaMs: Long) {
+        val etat = _uiState.value
+        val passage = etat.passage ?: return
+        if (!sautsActifs(etat.etat)) return
+        when (val saut = sautDansPassage(lecteur.positionMs, deltaMs, passage.dureeMs)) {
+            is SautPassage.Position -> {
+                lecteur.allerA(saut.positionMs)
+                _uiState.update { it.copy(positionMs = saut.positionMs) }
+            }
+            SautPassage.Fin -> {
+                // Même état que la fin normale ; le lecteur, amené en fin de clip, la confirmera.
+                lecteur.allerA(passage.dureeMs)
+                onEvenement(EvenementLecteur.Termine)
+            }
         }
     }
 

@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -30,11 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lmelp.mobile.data.ecoute.bornerPosition
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurUiState
+import com.lmelp.mobile.viewmodel.sautsActifs
 import java.util.Locale
 
 /** « 0:12 / 1:03 » : position dans le Passage et durée du Passage (issue #199). */
@@ -55,25 +62,46 @@ fun libelleSuivant(state: LecteurUiState): String? {
 /** Fond du rond ▶ d'un Passage vérifié (issue #211), même or que lmelp (back-office-lmelp#446). */
 val OR_PASSAGE_VERIFIE = Color(0xFFFFD700)
 
-/** Bord et icône du rond ▶ d'un Passage vérifié, étiquette « ✓ Passage vérifié » du lecteur. */
+/** Bord et icône du rond ▶ d'un Passage vérifié, icône « Passage vérifié » du lecteur. */
 val BLEU_PASSAGE_VERIFIE = Color(0xFF0D6EFD)
 
-/** Couleurs et description du rond ▶ ; [bord] null : pas de bord. */
-data class StyleRondEcoute(val fond: Color, val bord: Color?, val icone: Color, val description: String)
+/**
+ * Couleurs, icône et description du rond ▶ ; [bord] null : pas de bord ; [symbole] null :
+ * spinner de chargement à la place de l'icône.
+ */
+data class StyleRondEcoute(
+    val fond: Color,
+    val bord: Color?,
+    val icone: Color,
+    val description: String,
+    val symbole: ImageVector? = Icons.Filled.PlayArrow
+)
 
 /**
  * Rond ▶ d'un Passage (issue #211) : or bordé de bleu s'il est vérifié, sinon [primaire]
- * avec une icône [surPrimaire], comme avant.
+ * avec une icône [surPrimaire], comme avant. Les couleurs ne dépendent pas de [affichage]
+ * (issue #210) : seuls l'icône et la description suivent le Lecteur de Passages.
  */
-fun styleRondEcoute(verifie: Boolean, primaire: Color, surPrimaire: Color): StyleRondEcoute =
-    if (verifie) {
+fun styleRondEcoute(
+    verifie: Boolean,
+    primaire: Color,
+    surPrimaire: Color,
+    affichage: AffichageRond = AffichageRond.Ecouter
+): StyleRondEcoute {
+    val (symbole, action) = when (affichage) {
+        AffichageRond.Ecouter -> Icons.Filled.PlayArrow to "Écouter le Passage"
+        AffichageRond.Pause -> Icons.Filled.Pause to "Mettre en pause le Passage"
+        AffichageRond.Chargement -> null to "Chargement du Passage"
+    }
+    return if (verifie) {
         StyleRondEcoute(
             fond = OR_PASSAGE_VERIFIE, bord = BLEU_PASSAGE_VERIFIE, icone = BLEU_PASSAGE_VERIFIE,
-            description = "Écouter le Passage — Passage vérifié"
+            description = "$action — Passage vérifié", symbole = symbole
         )
     } else {
-        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = "Écouter le Passage")
+        StyleRondEcoute(fond = primaire, bord = null, icone = surPrimaire, description = action, symbole = symbole)
     }
+}
 
 /** Le bouton « Signaler » n'est proposé que sur un Passage non vérifié (issue #211). */
 fun peutSignaler(state: LecteurUiState): Boolean = state.passage?.verifie == false
@@ -85,7 +113,8 @@ internal fun minutesSecondes(ms: Long): String {
 
 /**
  * Lecteur fixé en bas d'écran, au-dessus de la barre de navigation (issue #199) :
- * titre du livre, émission (ou message d'erreur), lecture/pause, position, fermer.
+ * recul / lecture-pause / avance de 10 s (#208), titre du livre sur deux lignes (ou message
+ * d'erreur), position, icône Passage vérifié ou drapeau Signaler, fermer.
  */
 @Composable
 fun LecteurPassageBar(
@@ -95,7 +124,10 @@ fun LecteurPassageBar(
     modifier: Modifier = Modifier,
     onEcouterSuivant: () -> Unit = {},
     /** Bouton « Signaler » un Passage mal découpé (issue #202) ; absent si null. */
-    onSignaler: (() -> Unit)? = null
+    onSignaler: (() -> Unit)? = null,
+    /** Reculer / avancer de 10 s (issue #208). */
+    onReculer: () -> Unit = {},
+    onAvancer: () -> Unit = {}
 ) {
     val passage = state.passage ?: return
     val dureeMs = passage.dureeMs.coerceAtLeast(1)
@@ -109,23 +141,31 @@ fun LecteurPassageBar(
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val sautsPossibles = sautsActifs(state.etat)
+                IconButton(onClick = onReculer, enabled = sautsPossibles) {
+                    Icon(Icons.Filled.Replay10, contentDescription = "Reculer de 10 secondes")
+                }
                 BoutonLecture(etat = state.etat, onClick = onBasculerLecture)
+                IconButton(onClick = onAvancer, enabled = sautsPossibles) {
+                    Icon(Icons.Filled.Forward10, contentDescription = "Avancer de 10 secondes")
+                }
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    val erreur = state.etat as? EtatLecture.Erreur
                     Text(
                         text = passage.livreTitre,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
+                        maxLines = if (erreur != null) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val erreur = state.etat as? EtatLecture.Erreur
-                    Text(
-                        text = erreur?.message ?: passage.emissionTitre,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (erreur != null) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (erreur != null) 2 else 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (erreur != null) {
+                        Text(
+                            text = erreur.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Text(
                     text = formatPositionPassage(state.positionMs, passage.dureeMs),
@@ -133,13 +173,14 @@ fun LecteurPassageBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (passage.verifie) {
-                    Text(
-                        text = "✓ Passage vérifié",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BLEU_PASSAGE_VERIFIE,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp, end = 4.dp)
-                    )
+                    // Même encombrement que le drapeau Signaler, qu'elle remplace : icône seule.
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Verified,
+                            contentDescription = "Passage vérifié",
+                            tint = BLEU_PASSAGE_VERIFIE
+                        )
+                    }
                 } else if (onSignaler != null && peutSignaler(state)) {
                     IconButton(onClick = onSignaler) {
                         Icon(Icons.Outlined.Flag, contentDescription = "Signaler un Passage mal découpé")
@@ -191,14 +232,21 @@ private fun BoutonLecture(etat: EtatLecture, onClick: () -> Unit) {
 
 /**
  * Rond ▶ devant un livre ou une émission dont le Passage est écoutable (issue #199),
- * doré si le Passage est vérifié (issue #211, [styleRondEcoute]).
+ * doré si le Passage est vérifié (issue #211, [styleRondEcoute]). [affichage] reflète le
+ * Lecteur de Passages (issue #210, [etatRondEcoute]) : ⏸ en lecture, spinner au chargement.
  */
 @Composable
-fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier, verifie: Boolean = false) {
+fun BoutonEcouterPassage(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    verifie: Boolean = false,
+    affichage: AffichageRond = AffichageRond.Ecouter
+) {
     val style = styleRondEcoute(
         verifie = verifie,
         primaire = MaterialTheme.colorScheme.primary,
-        surPrimaire = MaterialTheme.colorScheme.onPrimary
+        surPrimaire = MaterialTheme.colorScheme.onPrimary,
+        affichage = affichage
     )
     IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
         Box(
@@ -209,12 +257,16 @@ fun BoutonEcouterPassage(onClick: () -> Unit, modifier: Modifier = Modifier, ver
                 .let { if (style.bord != null) it.border(2.dp, style.bord, CircleShape) else it },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Filled.PlayArrow,
-                contentDescription = style.description,
-                tint = style.icone,
-                modifier = Modifier.size(20.dp)
-            )
+            val symbole = style.symbole
+            if (symbole == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp).semantics { contentDescription = style.description },
+                    color = style.icone,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(symbole, contentDescription = style.description, tint = style.icone, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lmelp.mobile.BuildConfig
+import com.lmelp.mobile.data.ecoute.scannerQrCodeDepuis
 import com.lmelp.mobile.data.model.AppUpdateState
 import com.lmelp.mobile.data.model.DataUpdateState
 import com.lmelp.mobile.data.model.DbInfoUi
@@ -140,6 +141,7 @@ fun AboutScreen(
         onEnregistrerCleEcoute = { base, cle -> cleEcouteViewModel?.enregistrerSaisie(base, cle) ?: false },
         onOublierCleEcoute = { cleEcouteViewModel?.oublier() },
         onAnnulerSaisieCleEcoute = { cleEcouteViewModel?.annulerSaisie() },
+        onScannerCleEcoute = { cleEcouteViewModel?.scannerQrCode(scannerQrCodeDepuis(context)) },
         modifier = modifier
     )
 }
@@ -160,6 +162,7 @@ fun AboutContent(
     onEnregistrerCleEcoute: (String, String) -> Boolean = { _, _ -> false },
     onOublierCleEcoute: () -> Unit = {},
     onAnnulerSaisieCleEcoute: () -> Unit = {},
+    onScannerCleEcoute: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sections = remember(historique, versionName) {
@@ -256,7 +259,8 @@ fun AboutContent(
                     state = cleEcouteState,
                     onEnregistrer = onEnregistrerCleEcoute,
                     onOublier = onOublierCleEcoute,
-                    onAnnulerSaisie = onAnnulerSaisieCleEcoute
+                    onAnnulerSaisie = onAnnulerSaisieCleEcoute,
+                    onScanner = onScannerCleEcoute
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }

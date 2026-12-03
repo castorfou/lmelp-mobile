@@ -31,6 +31,26 @@ data class PassageEcoute(
 /** [positionMs] ramenée entre 0 et [dureeMs] (0 si la durée est négative). */
 fun bornerPosition(positionMs: Long, dureeMs: Long): Long = positionMs.coerceIn(0, dureeMs.coerceAtLeast(0))
 
+/** Recul / avance des boutons du lecteur et de la notification (issue #208). */
+const val SAUT_LECTURE_MS = 10_000L
+
+/** Résultat d'un saut de [SAUT_LECTURE_MS] dans le Passage (issue #208). */
+sealed interface SautPassage {
+    /** Nouvelle position dans le Passage (0 = `debut_ms`). */
+    data class Position(val positionMs: Long) : SautPassage
+    /** Saut au-delà de la fin : le Passage est terminé, comme à sa fin normale. */
+    data object Fin : SautPassage
+}
+
+/**
+ * Saut de [deltaMs] (négatif pour reculer) depuis [positionMs], borné au Passage : avant le
+ * début, retour à 0:00 ; à la fin ou au-delà, le Passage se termine.
+ */
+fun sautDansPassage(positionMs: Long, deltaMs: Long, dureeMs: Long): SautPassage {
+    val cible = positionMs + deltaMs
+    return if (cible >= dureeMs) SautPassage.Fin else SautPassage.Position(cible.coerceAtLeast(0))
+}
+
 /**
  * Passage d'une fiche livre ou émission, prêt à écouter. Null si le chemin de l'audio
  * de l'épisode manque dans l'export : rien à demander à lmelp-streaming.

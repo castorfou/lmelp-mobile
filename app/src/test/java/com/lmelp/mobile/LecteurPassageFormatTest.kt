@@ -7,8 +7,11 @@ import com.lmelp.mobile.ui.lecteur.formatPositionPassage
 import com.lmelp.mobile.ui.lecteur.libelleSuivant
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurUiState
+import com.lmelp.mobile.viewmodel.sautsActifs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Issue #199 : affichage du lecteur et Passage écoutable depuis les fiches. */
@@ -45,5 +48,14 @@ class LecteurPassageFormatTest {
         assertNull(libelleSuivant(enLecture))
         assertEquals("Suivant : Le Suivant", libelleSuivant(enLecture.copy(etat = EtatLecture.Termine)))
         assertNull(libelleSuivant(enLecture.copy(etat = EtatLecture.Termine, suivant = null)))
+    }
+
+    @Test
+    fun `reculer et avancer actifs en lecture et en pause seulement (issue 208)`() {
+        assertTrue(sautsActifs(EtatLecture.Lecture))
+        assertTrue(sautsActifs(EtatLecture.Pause))
+        assertFalse(sautsActifs(EtatLecture.Chargement))
+        assertFalse(sautsActifs(EtatLecture.Erreur("Pas de réseau")))
+        assertFalse(sautsActifs(EtatLecture.Termine))
     }
 }

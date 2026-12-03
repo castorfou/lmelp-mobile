@@ -44,12 +44,16 @@ Passage dont les bornes ont été confirmées dans le back-office : figé à la 
 _Avoid_ : Passage validé (la validation porte sur l'émission), Passage figé (un seul des deux cas)
 
 **Clé d'écoute** :
-Adresse publique de lmelp-streaming et clé, partagées par tous les auditeurs, qui ouvrent l'écoute des Passages. Remise par le QR code `lmelp://ecoute?base=…&cle=…` de la page « Configuration mobile » de lmelp, ou saisie à la main ; gardée sur le téléphone, invalidable à tout moment depuis lmelp.
+Adresse publique de lmelp-streaming et clé, partagées par tous les auditeurs, qui ouvrent l'écoute des Passages. Remise par le QR code `lmelp://ecoute?base=…&cle=…` de la page « Configuration mobile » de lmelp, scanné avec l'appareil photo ou depuis le bouton « Scanner le QR code » de l'écran À propos, ou saisie à la main ; gardée sur le téléphone, invalidable à tout moment depuis lmelp.
 _Avoid_ : token, mot de passe
 
 **Lecteur de Passages** :
-Barre fixée en bas d'écran qui joue un Passage (lecture/pause, position, fermer) et survit à la navigation entre écrans. L'écoute continue écran éteint ; la notification média reprend lecture/pause et « Fermer ».
+Barre fixée en bas d'écran qui joue un Passage (recul de 10 s, lecture/pause, avance de 10 s, position, fermer) et survit à la navigation entre écrans. Le recul s'arrête au début du Passage ; l'avance au-delà de la fin termine le Passage. L'écoute continue écran éteint ; la notification média reprend recul et avance de 10 s, lecture/pause et « Fermer ».
 _Avoid_ : player, mini-lecteur
+
+**Rond ▶** :
+Bouton rond devant un livre ou une émission dont le Passage est écoutable, affiché seulement avec une clé d'écoute. Il suit le Lecteur de Passages : ▶ si son Passage n'est pas en cours de lecture, ⏸ pendant la lecture, spinner pendant le chargement. Un tap lance le Passage depuis le début, ou met en pause et reprend s'il est déjà dans le lecteur. Doré si le Passage est vérifié.
+_Avoid_ : bouton play, bouton écouter
 
 **Passage suivant** :
 Passage du livre suivant dans la même émission, proposé (jamais enchaîné automatiquement) à la fin du Passage écouté depuis la fiche émission. Aucun depuis la fiche livre.
