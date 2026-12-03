@@ -140,6 +140,7 @@ fun AboutScreen(
         onEnregistrerCleEcoute = { base, cle -> cleEcouteViewModel?.enregistrerSaisie(base, cle) ?: false },
         onOublierCleEcoute = { cleEcouteViewModel?.oublier() },
         onAnnulerSaisieCleEcoute = { cleEcouteViewModel?.annulerSaisie() },
+        onScannerCleEcoute = { cleEcouteViewModel?.scannerQrCode() },
         modifier = modifier
     )
 }
@@ -160,6 +161,7 @@ fun AboutContent(
     onEnregistrerCleEcoute: (String, String) -> Boolean = { _, _ -> false },
     onOublierCleEcoute: () -> Unit = {},
     onAnnulerSaisieCleEcoute: () -> Unit = {},
+    onScannerCleEcoute: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sections = remember(historique, versionName) {
@@ -256,7 +258,8 @@ fun AboutContent(
                     state = cleEcouteState,
                     onEnregistrer = onEnregistrerCleEcoute,
                     onOublier = onOublierCleEcoute,
-                    onAnnulerSaisie = onAnnulerSaisieCleEcoute
+                    onAnnulerSaisie = onAnnulerSaisieCleEcoute,
+                    onScanner = onScannerCleEcoute
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
