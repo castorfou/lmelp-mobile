@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.lmelp.mobile.data.ecoute.bornerPosition
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurUiState
+import com.lmelp.mobile.viewmodel.sautsActifs
 import java.util.Locale
 
 /** « 0:12 / 1:03 » : position dans le Passage et durée du Passage (issue #199). */
@@ -85,7 +88,8 @@ internal fun minutesSecondes(ms: Long): String {
 
 /**
  * Lecteur fixé en bas d'écran, au-dessus de la barre de navigation (issue #199) :
- * titre du livre, émission (ou message d'erreur), lecture/pause, position, fermer.
+ * titre du livre, émission (ou message d'erreur), recul / lecture-pause / avance de 10 s (#208),
+ * position, fermer.
  */
 @Composable
 fun LecteurPassageBar(
@@ -95,7 +99,10 @@ fun LecteurPassageBar(
     modifier: Modifier = Modifier,
     onEcouterSuivant: () -> Unit = {},
     /** Bouton « Signaler » un Passage mal découpé (issue #202) ; absent si null. */
-    onSignaler: (() -> Unit)? = null
+    onSignaler: (() -> Unit)? = null,
+    /** Reculer / avancer de 10 s (issue #208). */
+    onReculer: () -> Unit = {},
+    onAvancer: () -> Unit = {}
 ) {
     val passage = state.passage ?: return
     val dureeMs = passage.dureeMs.coerceAtLeast(1)
@@ -109,7 +116,14 @@ fun LecteurPassageBar(
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val sautsPossibles = sautsActifs(state.etat)
+                IconButton(onClick = onReculer, enabled = sautsPossibles) {
+                    Icon(Icons.Filled.Replay10, contentDescription = "Reculer de 10 secondes")
+                }
                 BoutonLecture(etat = state.etat, onClick = onBasculerLecture)
+                IconButton(onClick = onAvancer, enabled = sautsPossibles) {
+                    Icon(Icons.Filled.Forward10, contentDescription = "Avancer de 10 secondes")
+                }
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(
                         text = passage.livreTitre,
