@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -61,7 +62,7 @@ fun libelleSuivant(state: LecteurUiState): String? {
 /** Fond du rond ▶ d'un Passage vérifié (issue #211), même or que lmelp (back-office-lmelp#446). */
 val OR_PASSAGE_VERIFIE = Color(0xFFFFD700)
 
-/** Bord et icône du rond ▶ d'un Passage vérifié, étiquette « ✓ Passage vérifié » du lecteur. */
+/** Bord et icône du rond ▶ d'un Passage vérifié, icône « Passage vérifié » du lecteur. */
 val BLEU_PASSAGE_VERIFIE = Color(0xFF0D6EFD)
 
 /**
@@ -112,8 +113,8 @@ internal fun minutesSecondes(ms: Long): String {
 
 /**
  * Lecteur fixé en bas d'écran, au-dessus de la barre de navigation (issue #199) :
- * titre du livre, émission (ou message d'erreur), recul / lecture-pause / avance de 10 s (#208),
- * position, fermer.
+ * recul / lecture-pause / avance de 10 s (#208), titre du livre sur deux lignes (ou message
+ * d'erreur), position, icône Passage vérifié ou drapeau Signaler, fermer.
  */
 @Composable
 fun LecteurPassageBar(
@@ -149,21 +150,22 @@ fun LecteurPassageBar(
                     Icon(Icons.Filled.Forward10, contentDescription = "Avancer de 10 secondes")
                 }
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    val erreur = state.etat as? EtatLecture.Erreur
                     Text(
                         text = passage.livreTitre,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
+                        maxLines = if (erreur != null) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val erreur = state.etat as? EtatLecture.Erreur
-                    Text(
-                        text = erreur?.message ?: passage.emissionTitre,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (erreur != null) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (erreur != null) 2 else 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (erreur != null) {
+                        Text(
+                            text = erreur.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Text(
                     text = formatPositionPassage(state.positionMs, passage.dureeMs),
@@ -171,13 +173,14 @@ fun LecteurPassageBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (passage.verifie) {
-                    Text(
-                        text = "✓ Passage vérifié",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BLEU_PASSAGE_VERIFIE,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp, end = 4.dp)
-                    )
+                    // Même encombrement que le drapeau Signaler, qu'elle remplace : icône seule.
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Verified,
+                            contentDescription = "Passage vérifié",
+                            tint = BLEU_PASSAGE_VERIFIE
+                        )
+                    }
                 } else if (onSignaler != null && peutSignaler(state)) {
                     IconButton(onClick = onSignaler) {
                         Icon(Icons.Outlined.Flag, contentDescription = "Signaler un Passage mal découpé")

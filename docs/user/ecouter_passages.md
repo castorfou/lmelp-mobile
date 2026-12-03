@@ -37,6 +37,6 @@ De part et d'autre de lecture/pause, deux boutons **reculent** ou **avancent de 
 Un Passage **vérifié** a été contrôlé dans le back-office : ses bornes ont été confirmées à la main, ou toute l'émission a été validée.
 
 - Son rond ▶ est **doré, bordé de bleu**, au lieu de la couleur habituelle.
-- Dans le lecteur, l'étiquette **« ✓ Passage vérifié »** remplace le drapeau qui sert à signaler un Passage mal découpé.
+- Dans le lecteur, une petite **coche bleue** remplace le drapeau qui sert à signaler un Passage mal découpé.
 
 Sur un Passage non vérifié, le drapeau permet de signaler un début ou une fin mal placés, ou un mauvais livre.
