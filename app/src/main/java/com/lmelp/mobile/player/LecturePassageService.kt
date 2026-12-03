@@ -11,8 +11,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.lmelp.mobile.MainActivity
@@ -20,8 +23,8 @@ import com.lmelp.mobile.MainActivity
 /**
  * Service de lecture des Passages (issue #201) : l'ExoPlayer vit ici, pas dans l'activité, pour
  * que l'écoute continue écran éteint ou appli en arrière-plan. Media3 en tire la notification
- * média (lecture/pause) et les commandes Bluetooth/casque. L'appli le pilote par un
- * `MediaController` ([MediaControllerLecteurAudio]).
+ * média (lecture/pause, plus un bouton « Fermer ») et les commandes Bluetooth/casque. L'appli le
+ * pilote par un `MediaController` ([MediaControllerLecteurAudio]).
  *
  * Lecture (#199) : audio intégral servi par lmelp-streaming, coupé par `ClippingConfiguration`
  * aux bornes du Passage. Clé en en-tête `X-Lmelp-Cle`, jamais dans l'URL. Aucun cache.
@@ -30,6 +33,16 @@ import com.lmelp.mobile.MainActivity
 class LecturePassageService : MediaSessionService() {
 
     private val sourceHttp = DefaultHttpDataSource.Factory()
+
+    /**
+     * « Fermer » de la notification : arrête la lecture et retire le Passage. L'appli le voit
+     * (plus d'item, `EvenementLecteur.Ferme`) et cache son lecteur.
+     */
+    private val boutonFermer = CommandButton.Builder(CommandButton.ICON_STOP)
+        .setDisplayName("Fermer")
+        .setSessionCommand(COMMANDE_FERMER)
+        .setSlots(CommandButton.SLOT_FORWARD)
+        .build()
     private var session: MediaSession? = null
 
     override fun onCreate() {
@@ -54,6 +67,7 @@ class LecturePassageService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(ouvrirAppli)
             .setCallback(RetirerEnTetes())
+            .setMediaButtonPreferences(listOf(boutonFermer))
             .build()
     }
 
@@ -75,6 +89,38 @@ class LecturePassageService : MediaSessionService() {
      * session (notification, Bluetooth) voient l'item mais jamais la clé.
      */
     private inner class RetirerEnTetes : MediaSession.Callback {
+
+        /** La commande « Fermer » n'est offerte qu'à la notification et à l'appli. */
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            if (!session.isMediaNotificationController(controller) && controller.packageName != packageName) {
+                return super.onConnect(session, controller)
+            }
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(COMMANDE_FERMER).build()
+                )
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != COMMANDE_FERMER.customAction) {
+                return super.onCustomCommand(session, controller, customCommand, args)
+            }
+            session.player.run {
+                stop()
+                clearMediaItems()
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -95,6 +141,8 @@ class LecturePassageService : MediaSessionService() {
         }
     }
 }
+
+private val COMMANDE_FERMER = SessionCommand("com.lmelp.mobile.FERMER_PASSAGE", Bundle.EMPTY)
 
 private fun enTetesDepuis(extras: Bundle): Map<String, String> =
     extras.keySet().mapNotNull { nom -> extras.getString(nom)?.let { nom to it } }.toMap()

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.lmelp.mobile.data.ecoute.COMMENTAIRE_SIGNALEMENT_MAX
 import com.lmelp.mobile.data.ecoute.MotifSignalement
 import com.lmelp.mobile.data.ecoute.ResultatSignalement
+import com.lmelp.mobile.data.ecoute.bornerPosition
 import com.lmelp.mobile.viewmodel.SignalementUiState
 
 /**
@@ -47,7 +48,7 @@ fun SignalementDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "${passage.livreTitre} — à ${minutesSecondes(state.positionMs.coerceIn(0, passage.dureeMs.coerceAtLeast(0)))}",
+                    text = "${passage.livreTitre} — à ${minutesSecondes(bornerPosition(state.positionMs, passage.dureeMs))}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

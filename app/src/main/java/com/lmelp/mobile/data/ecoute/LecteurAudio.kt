@@ -9,6 +9,8 @@ sealed interface EvenementLecteur {
     /** Fin du Passage atteinte (borne `fin_ms` du clipping). */
     data object Termine : EvenementLecteur
     data class Erreur(val erreur: ErreurEcoute) : EvenementLecteur
+    /** Lecture arrêtée et Passage retiré hors de l'appli (bouton « Fermer » de la notification, #201). */
+    data object Ferme : EvenementLecteur
 }
 
 /**

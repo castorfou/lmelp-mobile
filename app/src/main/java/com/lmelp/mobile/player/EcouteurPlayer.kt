@@ -1,6 +1,7 @@
 package com.lmelp.mobile.player
 
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -37,6 +38,14 @@ class EcouteurPlayer(
             Player.STATE_ENDED -> ecouteur(EvenementLecteur.Termine)
             else -> Unit
         }
+    }
+
+    /**
+     * Plus aucun item : le Passage a été retiré, par l'appli (déjà cachée, l'évènement est alors
+     * ignoré) ou par le bouton « Fermer » de la notification (#201), qui doit cacher le lecteur.
+     */
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        if (mediaItem == null) ecouteur(EvenementLecteur.Ferme)
     }
 
     override fun onPlayerError(error: PlaybackException) {

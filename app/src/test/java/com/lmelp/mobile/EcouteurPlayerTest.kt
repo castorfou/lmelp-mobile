@@ -1,5 +1,6 @@
 package com.lmelp.mobile
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.lmelp.mobile.data.ecoute.ErreurEcoute
@@ -74,6 +75,19 @@ class EcouteurPlayerTest {
         etat(Player.STATE_ENDED, true)
         ecouteur.onPlaybackStateChanged(Player.STATE_ENDED)
         assertEquals(listOf(EvenementLecteur.Termine), recus)
+    }
+
+    @Test
+    fun `fermer depuis la notification vide le lecteur et signale Ferme`() {
+        etat(Player.STATE_IDLE, false)
+        ecouteur.onMediaItemTransition(null, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        assertEquals(listOf(EvenementLecteur.Ferme), recus)
+    }
+
+    @Test
+    fun `passer a un autre Passage n'est pas une fermeture`() {
+        ecouteur.onMediaItemTransition(MediaItem.Builder().setMediaId("ep2").build(), Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        assertEquals(emptyList<EvenementLecteur>(), recus)
     }
 
     @Test

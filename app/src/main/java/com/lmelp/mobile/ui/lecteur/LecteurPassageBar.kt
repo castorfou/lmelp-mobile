@@ -30,14 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lmelp.mobile.data.ecoute.bornerPosition
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import java.util.Locale
 
 /** « 0:12 / 1:03 » : position dans le Passage et durée du Passage (issue #199). */
 fun formatPositionPassage(positionMs: Long, dureeMs: Long): String {
-    val position = positionMs.coerceIn(0, dureeMs.coerceAtLeast(0))
-    return "${minutesSecondes(position)} / ${minutesSecondes(dureeMs)}"
+    return "${minutesSecondes(bornerPosition(positionMs, dureeMs))} / ${minutesSecondes(dureeMs)}"
 }
 
 /**

@@ -97,8 +97,6 @@ class LecteurPassageViewModelTest {
         lecteur.positionMs = 12_000
         advanceTimeBy(600)
         assertEquals(12_000L, vm.uiState.value.positionMs)
-        // Instant dans l'audio de l'épisode, pour le signalement (#202)
-        assertEquals(2_520_000L, vm.uiState.value.instantMs)
         vm.fermer()
     }
 
@@ -210,6 +208,21 @@ class LecteurPassageViewModelTest {
 
         assertEquals(1, lecteur.arrets)
         assertNull(vm.uiState.value.passage)
+    }
+
+    @Test
+    fun `ferme depuis la notification, le lecteur disparait de l'appli`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Ferme)
+        advanceTimeBy(10_000)
+
+        assertNull(vm.uiState.value.passage)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertTrue(vm.uiState.value.cleConfiguree)
     }
 
     @Test

@@ -46,7 +46,7 @@ fun signalement(
     debutMs = passage.debutMs,
     finMs = passage.finMs,
     motif = motif,
-    instantMs = (passage.debutMs + positionMs).coerceIn(passage.debutMs, maxOf(passage.debutMs, passage.finMs)),
+    instantMs = passage.instantMs(positionMs),
     commentaire = commentaire.trim().take(COMMENTAIRE_SIGNALEMENT_MAX).ifEmpty { null }
 )
 

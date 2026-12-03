@@ -11,6 +11,7 @@ import com.lmelp.mobile.data.ecoute.MESSAGE_SANS_CLE
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageSuivant
 import com.lmelp.mobile.data.ecoute.requetePassage
+import com.lmelp.mobile.data.remote.DEFAULT_RETRY_DELAYS_MS
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -42,15 +43,9 @@ data class LecteurUiState(
     val cleConfiguree: Boolean = false,
     /** Passage proposé à la fin du Passage courant (issue #200), null s'il n'y en a pas. */
     val suivant: PassageEcoute? = null
-) {
-    /** Position dans l'audio intégral de l'épisode (`instant_ms` d'un signalement, #202). */
-    val instantMs: Long? get() = passage?.let { it.debutMs + positionMs }
-}
+)
 
 private const val INTERVALLE_POSITION_MS = 500L
-
-/** Attentes avant de réessayer après un 429 (débit dépassé chez lmelp-streaming). */
-val DELAIS_REESSAI_DEBIT_MS: List<Long> = listOf(1_000L, 3_000L)
 
 /**
  * Lecteur de Passage (issue #199), partagé à l'échelle de l'activité pour survivre à la
@@ -59,7 +54,8 @@ val DELAIS_REESSAI_DEBIT_MS: List<Long> = listOf(1_000L, 3_000L)
 class LecteurPassageViewModel(
     private val lecteur: LecteurAudio,
     cleEcoute: Flow<CleEcoute?>,
-    private val delaisReessaiMs: List<Long> = DELAIS_REESSAI_DEBIT_MS
+    /** Attentes avant de réessayer après un 429 (débit dépassé chez lmelp-streaming). */
+    private val delaisReessaiMs: List<Long> = DEFAULT_RETRY_DELAYS_MS
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LecteurUiState())
@@ -121,9 +117,14 @@ class LecteurPassageViewModel(
     }
 
     fun fermer() {
+        lecteur.arreter()
+        cacherLecteur()
+    }
+
+    /** Lecteur caché : par le bouton de l'appli ou par « Fermer » de la notification (#201). */
+    private fun cacherLecteur() {
         reessai?.cancel()
         arreterSuivi()
-        lecteur.arreter()
         passagesEmission = emptyList()
         _uiState.update { LecteurUiState(cleConfiguree = it.cleConfiguree) }
     }
@@ -157,6 +158,7 @@ class LecteurPassageViewModel(
                 _uiState.update { it.copy(etat = EtatLecture.Termine, positionMs = it.passage?.dureeMs ?: 0) }
             }
             is EvenementLecteur.Erreur -> onErreur(evenement.erreur)
+            EvenementLecteur.Ferme -> cacherLecteur()
         }
     }
 

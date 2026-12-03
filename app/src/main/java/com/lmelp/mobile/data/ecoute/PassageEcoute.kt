@@ -18,7 +18,16 @@ data class PassageEcoute(
     val emissionTitre: String
 ) {
     val dureeMs: Long get() = finMs - debutMs
+
+    /**
+     * Position dans l'audio intégral de l'épisode pour [positionMs] dans le Passage, ramenée dans
+     * ses bornes (`instant_ms` d'un signalement, #202).
+     */
+    fun instantMs(positionMs: Long): Long = debutMs + bornerPosition(positionMs, dureeMs)
 }
+
+/** [positionMs] ramenée entre 0 et [dureeMs] (0 si la durée est négative). */
+fun bornerPosition(positionMs: Long, dureeMs: Long): Long = positionMs.coerceIn(0, dureeMs.coerceAtLeast(0))
 
 /**
  * Passage d'une fiche livre ou émission, prêt à écouter. Null si le chemin de l'audio

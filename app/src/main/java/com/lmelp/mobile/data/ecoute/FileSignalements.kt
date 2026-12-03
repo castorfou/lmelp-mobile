@@ -5,7 +5,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * File d'envoi des signalements (issue #203) : un signalement qui n'a pas pu partir
- * ([ResultatSignalement.AReessayer] : réseau absent, 429, 5xx) est gardé dans [stockage]
+ * ([ResultatSignalement.AReessayer] : réseau absent, 429, 502/503/504) est gardé dans [stockage]
  * et [planifierRenvoi] est appelé (WorkManager, contrainte réseau). Les autres résultats
  * sont définitifs : jamais remis en file.
  *

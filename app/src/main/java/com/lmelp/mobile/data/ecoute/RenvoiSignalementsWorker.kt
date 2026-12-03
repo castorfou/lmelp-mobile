@@ -18,7 +18,7 @@ private const val TRAVAIL_RENVOI = "renvoi_signalements"
 /**
  * Renvoi de la file des signalements (issue #203), lancé par WorkManager dès qu'un réseau
  * est connecté. La clé d'écoute est relue ici, au moment du renvoi : elle a pu changer
- * depuis le signalement. Réessai (backoff exponentiel) tant qu'il reste des 429/5xx/coupures.
+ * depuis le signalement. Réessai (backoff exponentiel) tant qu'il reste des 429/502/503/504/coupures.
  */
 class RenvoiSignalementsWorker(
     context: Context,
