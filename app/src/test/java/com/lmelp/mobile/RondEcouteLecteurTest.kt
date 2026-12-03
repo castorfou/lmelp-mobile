@@ -34,6 +34,7 @@ private class LecteurAudioEnregistreur : LecteurAudio {
     override fun lire(requete: RequetePassage, positionMs: Long) { lectures += requete to positionMs }
     override fun pause() { pauses++ }
     override fun reprendre() { reprises++ }
+    override fun allerA(positionMs: Long) { this.positionMs = positionMs }
     override fun arreter() {}
     override fun liberer() {}
 
