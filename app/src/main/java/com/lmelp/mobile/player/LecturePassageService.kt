@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -19,11 +20,13 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.lmelp.mobile.MainActivity
+import com.lmelp.mobile.data.ecoute.SAUT_LECTURE_MS
 
 /**
  * Service de lecture des Passages (issue #201) : l'ExoPlayer vit ici, pas dans l'activité, pour
  * que l'écoute continue écran éteint ou appli en arrière-plan. Media3 en tire la notification
- * média (lecture/pause, plus un bouton « Fermer ») et les commandes Bluetooth/casque. L'appli le
+ * média (recul de 10 s, lecture/pause, avance de 10 s, plus un bouton « Fermer ») et les commandes
+ * Bluetooth/casque (dont retour / avance rapide, #208). L'appli le
  * pilote par un `MediaController` ([MediaControllerLecteurAudio]).
  *
  * Lecture (#199) : audio intégral servi par lmelp-streaming, coupé par `ClippingConfiguration`
@@ -41,6 +44,21 @@ class LecturePassageService : MediaSessionService() {
     private val boutonFermer = CommandButton.Builder(CommandButton.ICON_STOP)
         .setDisplayName("Fermer")
         .setSessionCommand(COMMANDE_FERMER)
+        .setSlots(CommandButton.SLOT_OVERFLOW)
+        .build()
+
+    /**
+     * Recul / avance de 10 s (issue #208) : `seekBack` / `seekForward` de l'ExoPlayer, bornés
+     * au clip du Passage (avant le début : 0:00 ; au-delà de la fin : Passage terminé).
+     */
+    private val boutonReculer = CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+        .setDisplayName("Reculer de 10 secondes")
+        .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+        .setSlots(CommandButton.SLOT_BACK)
+        .build()
+    private val boutonAvancer = CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+        .setDisplayName("Avancer de 10 secondes")
+        .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
         .setSlots(CommandButton.SLOT_FORWARD)
         .build()
     private var session: MediaSession? = null
@@ -57,6 +75,8 @@ class LecturePassageService : MediaSessionService() {
                 /* handleAudioFocus = */ true
             )
             .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(SAUT_LECTURE_MS)
+            .setSeekForwardIncrementMs(SAUT_LECTURE_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         val ouvrirAppli = PendingIntent.getActivity(
@@ -67,7 +87,7 @@ class LecturePassageService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(ouvrirAppli)
             .setCallback(RetirerEnTetes())
-            .setMediaButtonPreferences(listOf(boutonFermer))
+            .setMediaButtonPreferences(listOf(boutonReculer, boutonAvancer, boutonFermer))
             .build()
     }
 

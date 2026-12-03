@@ -77,6 +77,11 @@ class MediaControllerLecteurAudio(context: Context) : LecteurAudio {
         controller?.play()
     }
 
+    /** Position relative au clip : 0 = `debut_ms`, la durée du Passage mène à `STATE_ENDED`. */
+    override fun allerA(positionMs: Long) {
+        controller?.seekTo(positionMs)
+    }
+
     override fun arreter() {
         lectureEnAttente = null
         controller?.run {

@@ -29,5 +29,7 @@ interface LecteurAudio {
     fun pause()
     fun reprendre()
     fun arreter()
+    /** Déplace la lecture à [positionMs] dans le Passage, sans changer lecture/pause (issue #208). */
+    fun allerA(positionMs: Long)
     fun liberer()
 }
