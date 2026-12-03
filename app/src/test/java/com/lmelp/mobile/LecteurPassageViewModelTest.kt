@@ -4,6 +4,7 @@ import com.lmelp.mobile.data.ecoute.CleEcoute
 import com.lmelp.mobile.data.ecoute.ErreurEcoute
 import com.lmelp.mobile.data.ecoute.EvenementLecteur
 import com.lmelp.mobile.data.ecoute.LecteurAudio
+import com.lmelp.mobile.data.ecoute.MESSAGE_SANS_CLE
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.RequetePassage
 import com.lmelp.mobile.viewmodel.EtatLecture
@@ -152,6 +153,21 @@ class LecteurPassageViewModelTest {
         advanceTimeBy(10_000)
         assertEquals(3, lecteur.lectures.size)
         assertEquals(EtatLecture.Erreur(ErreurEcoute.DebitDepasse.message), vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `debit depasse alors que la cle a disparu, message sans cle et pas de chargement sans fin`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(passage)
+        cleFlow.value = null
+        runCurrent()
+
+        lecteur.emettre(EvenementLecteur.Erreur(ErreurEcoute.DebitDepasse))
+        advanceTimeBy(10_000)
+
+        assertEquals(EtatLecture.Erreur(MESSAGE_SANS_CLE), vm.uiState.value.etat)
+        assertEquals(1, lecteur.lectures.size)
     }
 
     @Test

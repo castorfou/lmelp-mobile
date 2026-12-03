@@ -7,6 +7,7 @@ import com.lmelp.mobile.data.ecoute.CleEcoute
 import com.lmelp.mobile.data.ecoute.ErreurEcoute
 import com.lmelp.mobile.data.ecoute.EvenementLecteur
 import com.lmelp.mobile.data.ecoute.LecteurAudio
+import com.lmelp.mobile.data.ecoute.MESSAGE_SANS_CLE
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageSuivant
 import com.lmelp.mobile.data.ecoute.requetePassage
@@ -46,7 +47,6 @@ data class LecteurUiState(
     val instantMs: Long? get() = passage?.let { it.debutMs + positionMs }
 }
 
-const val MESSAGE_SANS_CLE = "Aucune clé d'écoute : scannez le QR code de lmelp (À propos)"
 private const val INTERVALLE_POSITION_MS = 500L
 
 /** Attentes avant de réessayer après un 429 (débit dépassé chez lmelp-streaming). */
@@ -166,9 +166,14 @@ class LecteurPassageViewModel(
         val attente = delaisReessaiMs.getOrNull(reessaisFaits)
         val passage = _uiState.value.passage
         if (erreur == ErreurEcoute.DebitDepasse && attente != null && passage != null) {
+            // Clé vérifiée avant de passer en Chargement : sinon le lecteur resterait bloqué.
+            val cleActuelle = cle
+            if (cleActuelle == null) {
+                _uiState.update { it.copy(etat = EtatLecture.Erreur(MESSAGE_SANS_CLE), positionMs = position) }
+                return
+            }
             reessaisFaits++
             _uiState.update { it.copy(etat = EtatLecture.Chargement, positionMs = position) }
-            val cleActuelle = cle ?: return
             reessai = viewModelScope.launch {
                 delay(attente)
                 lecteur.lire(requetePassage(passage, cleActuelle), position)

@@ -122,7 +122,8 @@ class SignalementViewModelTest {
         vm.envoyer()
         runCurrent()
         assertTrue(api.envois.isEmpty())
-        assertEquals(ResultatSignalement.CleRefusee, vm.uiState.value.resultat)
+        assertEquals(ResultatSignalement.SansCle, vm.uiState.value.resultat)
+        assertEquals("Aucune clé d'écoute : scannez le QR code de lmelp (À propos)", vm.uiState.value.resultat?.message)
     }
 
     @Test

@@ -5,16 +5,22 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
+/** Messages communs au lecteur ([ErreurEcoute]) et au signalement ([ResultatSignalement]). */
+const val MESSAGE_CLE_REFUSEE = "Clé d'écoute refusée, rescannez le QR code"
+const val MESSAGE_SERVEUR_INDISPONIBLE = "Serveur indisponible, réessayez plus tard"
+const val MESSAGE_PAS_DE_RESEAU = "Pas de connexion au serveur d'écoute"
+const val MESSAGE_SANS_CLE = "Aucune clé d'écoute : scannez le QR code de lmelp (À propos)"
+
 /**
  * Échec de lecture d'un Passage (issue #199), d'après les codes de lmelp-streaming
  * (commentaire de #195). [message] est affiché tel quel dans le lecteur.
  */
 sealed class ErreurEcoute(val message: String) {
     /** 403 : clé invalidée ou fausse. */
-    data object CleRefusee : ErreurEcoute("Clé d'écoute refusée, rescannez le QR code")
+    data object CleRefusee : ErreurEcoute(MESSAGE_CLE_REFUSEE)
 
     /** 503 : back-office injoignable. Surtout pas « rescannez » : la clé n'y est pour rien. */
-    data object ServeurIndisponible : ErreurEcoute("Serveur indisponible, réessayez plus tard")
+    data object ServeurIndisponible : ErreurEcoute(MESSAGE_SERVEUR_INDISPONIBLE)
 
     /** 429 : débit dépassé ; le lecteur réessaie après une courte attente avant d'afficher ce message. */
     data object DebitDepasse : ErreurEcoute("Trop de demandes, réessayez dans un instant")
@@ -22,7 +28,7 @@ sealed class ErreurEcoute(val message: String) {
     /** 404 : fichier absent sur le NAS (ou téléchargement en cours), ou chemin inconnu dans l'export. */
     data object AudioIndisponible : ErreurEcoute("Audio indisponible")
 
-    data object PasDeReseau : ErreurEcoute("Pas de connexion au serveur d'écoute")
+    data object PasDeReseau : ErreurEcoute(MESSAGE_PAS_DE_RESEAU)
 
     data class Autre(val detail: String) : ErreurEcoute(detail)
 }

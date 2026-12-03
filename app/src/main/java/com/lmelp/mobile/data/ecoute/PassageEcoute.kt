@@ -55,7 +55,7 @@ fun requetePassage(passage: PassageEcoute, cle: CleEcoute): RequetePassage {
     val chemin = passage.audioRelFilename.trimStart('/').split('/')
         .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
     return RequetePassage(
-        url = "${cle.base.trimEnd('/')}/audios/$chemin",
+        url = cle.url("audios/$chemin"),
         enTetes = mapOf(EN_TETE_CLE_ECOUTE to cle.cle),
         debutMs = passage.debutMs,
         finMs = passage.finMs,

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     private val signalementViewModel: SignalementViewModel by viewModels {
         val app = application as LmelpApp
         SignalementViewModel.Factory(
-            api = app.fileSignalements,
+            envoi = app.fileSignalements,
             cleEcoute = app.userPreferencesRepository.cleEcoute,
             prendreMessageAbandon = { app.fileSignalements.prendreMessageAbandon() }
         )

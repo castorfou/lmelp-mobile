@@ -35,13 +35,13 @@ data class SignalementUiState(
 }
 
 /**
- * Signalement d'un Passage mal découpé depuis le lecteur (issue #202). [api] est la file
+ * Signalement d'un Passage mal découpé depuis le lecteur (issue #202). [envoi] est la file
  * d'envoi (#203) en usage réel : sans réseau, le résultat est [ResultatSignalement.EnFile].
  * [prendreMessageAbandon] donne, une fois, le message des signalements en file abandonnés
  * depuis la dernière ouverture (400, 403, 404 au renvoi).
  */
 class SignalementViewModel(
-    private val api: SignalementApi,
+    private val envoi: SignalementApi,
     cleEcoute: Flow<CleEcoute?>,
     prendreMessageAbandon: suspend () -> String? = { null }
 ) : ViewModel() {
@@ -80,12 +80,12 @@ class SignalementViewModel(
         val motif = etat.motif ?: return
         val cleActuelle = cle
         if (cleActuelle == null) {
-            _uiState.update { it.copy(resultat = ResultatSignalement.CleRefusee) }
+            _uiState.update { it.copy(resultat = ResultatSignalement.SansCle) }
             return
         }
         _uiState.update { it.copy(envoiEnCours = true, resultat = null) }
         viewModelScope.launch {
-            val resultat = api.envoyer(signalement(passage, etat.positionMs, motif, etat.commentaire), cleActuelle)
+            val resultat = envoi.envoyer(signalement(passage, etat.positionMs, motif, etat.commentaire), cleActuelle)
             _uiState.update { it.copy(envoiEnCours = false, resultat = resultat) }
         }
     }
@@ -95,12 +95,12 @@ class SignalementViewModel(
     }
 
     class Factory(
-        private val api: SignalementApi,
+        private val envoi: SignalementApi,
         private val cleEcoute: Flow<CleEcoute?>,
         private val prendreMessageAbandon: suspend () -> String? = { null }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SignalementViewModel(api, cleEcoute, prendreMessageAbandon) as T
+            SignalementViewModel(envoi, cleEcoute, prendreMessageAbandon) as T
     }
 }

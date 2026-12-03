@@ -10,7 +10,10 @@ import java.net.URLDecoder
  * partagée par tous les auditeurs. Remise par le QR code de la page « Configuration mobile »
  * de lmelp, invalidable à tout moment depuis lmelp.
  */
-data class CleEcoute(val base: String, val cle: String)
+data class CleEcoute(val base: String, val cle: String) {
+    /** URL de [chemin] (sans `/` initial) sur lmelp-streaming, que [base] finisse par `/` ou non. */
+    fun url(chemin: String): String = "${base.trimEnd('/')}/$chemin"
+}
 
 /** Stockage local de la clé d'écoute, une seule à la fois (DataStore, `UserPreferencesRepository`). */
 interface CleEcouteStorage {

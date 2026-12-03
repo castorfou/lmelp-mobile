@@ -12,6 +12,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -104,6 +105,29 @@ class OkHttpSignalementApiTest {
         repeat(3) { server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)) }
         val resultat = runBlocking { api().envoyer(signalement, cle()) }
         assertEquals(ResultatSignalement.AReessayer(null), resultat)
+    }
+
+    @Test
+    fun `500 definitif, sans reessai ni mise en file`() {
+        val resultat = envoyer(MockResponse().setResponseCode(500), MockResponse().setResponseCode(201))
+        assertEquals(ResultatSignalement.ErreurServeur(500), resultat)
+        assertEquals(1, server.requestCount)
+        assertTrue(attentes.isEmpty())
+    }
+
+    @Test
+    fun `501 definitif`() {
+        assertEquals(ResultatSignalement.ErreurServeur(501), envoyer(MockResponse().setResponseCode(501)))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `adresse du serveur mal formee, resultat definitif sans exception`() {
+        val resultat = runBlocking {
+            api().envoyer(signalement, CleEcoute("pas une url", "cle-de-test")) // pragma: allowlist secret
+        }
+        assertEquals(ResultatSignalement.AdresseInvalide, resultat)
+        assertEquals("Adresse du serveur d'écoute invalide, rescannez le QR code", resultat.message)
     }
 
     @Test
