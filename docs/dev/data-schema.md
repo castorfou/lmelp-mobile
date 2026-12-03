@@ -145,6 +145,7 @@ CREATE TABLE passages (
     debut_ms    INTEGER NOT NULL,       -- Début, en ms dans l'audio de l'épisode
     fin_ms      INTEGER NOT NULL,       -- Fin, en ms
     origine     TEXT,                   -- 'auto' | 'corrige'
+    verifie     INTEGER NOT NULL DEFAULT 0, -- 1 = Passage vérifié (schéma 11, issue #211)
     PRIMARY KEY (episode_id, livre_id),
     FOREIGN KEY (episode_id) REFERENCES episodes(id),
     FOREIGN KEY (livre_id) REFERENCES livres(id)
@@ -156,6 +157,7 @@ CREATE INDEX index_passages_livre_id ON passages(livre_id);
 - Clé naturelle `(episode_id, livre_id)`, au plus un Passage par livre et par émission. L'`_id` MongoDB n'est pas exporté : le back-office recalcule les Passages d'un épisode à chaque écriture.
 - Passages orphelins (épisode ou livre absent de l'export) : exclus avec un `WARNING`, comme les avis.
 - Une correction de Passage dans le back-office n'atteint l'appli qu'au prochain export publié. La table entre dans `content_hash`.
+- `verifie` (issue #211) : 1 si le Passage est figé (`passages.fige`) ou si son épisode a `passages_valides_le` non nul. Même règle que back-office-lmelp ([#446](https://github.com/castorfou/back-office-lmelp/issues/446)), qui ne la stocke pas : l'export la recalcule.
 
 ### `palmares`
 
@@ -370,7 +372,7 @@ CREATE INDEX idx_recommendations_rank ON recommendations(rank);
 | `critiques` | `critiques` | Ajout `nb_avis` (précalculé) |
 | `avis` | `avis` | Conversion String IDs, dénormalisation noms |
 | `avis_critiques` | `avis_critiques` | Conversion `metadata_source` → colonnes |
-| `passages` | `passages` | Sans livre ou supprimés exclus, `episode_oid` → `episode_id` |
+| `passages` | `passages` | Sans livre ou supprimés exclus, `episode_oid` → `episode_id`, `verifie` calculé (`fige` ou `episodes.passages_valides_le`) |
 | Calculé | `palmares` | AVG(note) GROUP BY livre |
 | Calculé | `recommendations` | SVD sur matrice avis |
 | Calculé | `search_index` | FTS5 sur tous les textes |

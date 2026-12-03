@@ -221,7 +221,13 @@ fun LivreCard(livre: LivreUi, onClick: () -> Unit, onEcouter: (() -> Unit)? = nu
             .padding(vertical = 4.dp)
             .clickable(onClick = onClick)
     ) {
-        onEcouter?.let { BoutonEcouterPassage(onClick = it, modifier = Modifier.align(Alignment.CenterVertically)) }
+        onEcouter?.let {
+            BoutonEcouterPassage(
+                onClick = it,
+                modifier = Modifier.align(Alignment.CenterVertically),
+                verifie = livre.passage?.verifie == true
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = livre.titre,

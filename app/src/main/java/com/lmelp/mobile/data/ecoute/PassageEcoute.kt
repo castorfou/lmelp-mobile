@@ -15,7 +15,9 @@ data class PassageEcoute(
     val finMs: Long,
     val audioRelFilename: String,
     val livreTitre: String,
-    val emissionTitre: String
+    val emissionTitre: String,
+    /** Passage vérifié (issue #211) : le lecteur ne propose pas de le signaler. */
+    val verifie: Boolean = false
 ) {
     val dureeMs: Long get() = finMs - debutMs
 
@@ -38,7 +40,8 @@ fun passageEcoute(passage: PassageUi, livreTitre: String, emissionTitre: String)
     return PassageEcoute(
         episodeId = passage.episodeId, livreId = passage.livreId,
         debutMs = passage.debutMs, finMs = passage.finMs,
-        audioRelFilename = audio, livreTitre = livreTitre, emissionTitre = emissionTitre
+        audioRelFilename = audio, livreTitre = livreTitre, emissionTitre = emissionTitre,
+        verifie = passage.verifie
     )
 }
 

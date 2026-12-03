@@ -183,7 +183,9 @@ data class PassageEntity(
     @ColumnInfo(name = "livre_id") val livreId: String,
     @ColumnInfo(name = "debut_ms") val debutMs: Long,
     @ColumnInfo(name = "fin_ms") val finMs: Long,
-    val origine: String?
+    val origine: String?,
+    /** 1 si le Passage est figé ou son émission validée, calculé à l'export (issue #211). */
+    @ColumnInfo(name = "verifie", defaultValue = "0") val verifie: Int = 0
 )
 
 @Entity(tableName = "onkindle")
