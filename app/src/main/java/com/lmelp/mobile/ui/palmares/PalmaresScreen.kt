@@ -178,11 +178,7 @@ fun PalmaresContent(
                     MonPalmaresCard(item = item, onLivreClick = onLivreClick)
                 }
             }
-            else -> LazyColumn {
-                items(uiState.palmares, key = { it.livreId }) { item ->
-                    PalmaresCard(item = item, onClick = { onLivreClick(item.livreId) })
-                }
-            }
+            else -> com.lmelp.mobile.ui.prototype.RondListePrototype(uiState.palmares, onLivreClick)
         }
     }
 }
