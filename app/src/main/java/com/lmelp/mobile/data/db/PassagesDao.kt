@@ -13,6 +13,15 @@ data class PassageAvecEmissionRow(
     @ColumnInfo(name = "audio_rel_filename") val audioRelFilename: String? = null
 )
 
+/** Passage d'un livre avec de quoi le jouer : titres du livre et de l'émission, date, audio (issue #214). */
+data class PassageDeLivreRow(
+    @Embedded val passage: PassageEntity,
+    @ColumnInfo(name = "livre_titre") val livreTitre: String,
+    @ColumnInfo(name = "emission_titre") val emissionTitre: String?,
+    @ColumnInfo(name = "emission_date") val emissionDate: String?,
+    @ColumnInfo(name = "audio_rel_filename") val audioRelFilename: String? = null
+)
+
 @Dao
 interface PassagesDao {
 
@@ -26,4 +35,16 @@ interface PassagesDao {
         WHERE p.livre_id = :livreId
     """)
     suspend fun getPassagesAvecEmissionByLivre(livreId: String): List<PassageAvecEmissionRow>
+
+    /** Tous les Passages des livres [livreIds] : une requête pour toute une liste (issue #214). */
+    @Query("""
+        SELECT p.*, l.titre AS livre_titre, ep.titre AS emission_titre, e.date AS emission_date,
+               ep.audio_rel_filename AS audio_rel_filename
+        FROM passages p
+        JOIN livres l ON l.id = p.livre_id
+        JOIN emissions e ON e.episode_id = p.episode_id
+        JOIN episodes ep ON ep.id = p.episode_id
+        WHERE p.livre_id IN (:livreIds)
+    """)
+    suspend fun getPassagesDeLivres(livreIds: List<String>): List<PassageDeLivreRow>
 }

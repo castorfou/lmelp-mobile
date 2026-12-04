@@ -391,4 +391,97 @@ class LecteurPassageViewModelTest {
 
         assertTrue(lecteur.sauts.isEmpty())
     }
+
+    // --- Issue #214 : le rond d'un livre dans une liste enchaîne ses Passages ---
+
+    private val long = passage.copy(episodeId = "ep-long", debutMs = 0, finMs = 900_000)
+    private val moyen = passage.copy(episodeId = "ep-moyen", debutMs = 500, finMs = 300_500)
+    private val court = passage.copy(episodeId = "ep-court", debutMs = 900, finMs = 60_900)
+
+    @Test
+    fun `ecouter un livre joue son premier Passage et propose le deuxieme`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+
+        vm.ecouterLivre(listOf(long, moyen, court))
+
+        assertEquals(long, vm.uiState.value.passage)
+        assertEquals(moyen, vm.uiState.value.suivant)
+        assertEquals(1, lecteur.lectures.size)
+    }
+
+    @Test
+    fun `le suivant du livre n'est pas enchaine, l'auditeur le choisit`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterLivre(listOf(long, moyen))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+        advanceTimeBy(10_000)
+
+        assertEquals(1, lecteur.lectures.size)
+        assertEquals(moyen, vm.uiState.value.suivant)
+    }
+
+    @Test
+    fun `ecouter le suivant parcourt les Passages du livre jusqu'au dernier`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterLivre(listOf(long, moyen, court))
+
+        vm.ecouterSuivant()
+        assertEquals(moyen, vm.uiState.value.passage)
+        assertEquals(court, vm.uiState.value.suivant)
+
+        vm.ecouterSuivant()
+        assertEquals(court, vm.uiState.value.passage)
+        assertNull(vm.uiState.value.suivant)
+        assertEquals(listOf(0L, 500L, 900L), lecteur.lectures.map { it.first.debutMs })
+    }
+
+    @Test
+    fun `un livre a un seul Passage n'a pas de suivant`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+
+        vm.ecouterLivre(listOf(long))
+
+        assertEquals(long, vm.uiState.value.passage)
+        assertNull(vm.uiState.value.suivant)
+    }
+
+    @Test
+    fun `une liste vide ne lance rien`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+
+        vm.ecouterLivre(emptyList())
+
+        assertTrue(lecteur.lectures.isEmpty())
+        assertNull(vm.uiState.value.passage)
+    }
+
+    @Test
+    fun `la fiche emission garde sa regle du suivant apres avoir ecoute un livre`() = runTest(dispatcher) {
+        val suivantEmission = passage.copy(livreId = "l2", debutMs = 2_600_000, finMs = 2_700_000)
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterLivre(listOf(long, moyen))
+
+        vm.ecouter(passage, passagesEmission = listOf(passage, suivantEmission))
+
+        assertEquals(suivantEmission, vm.uiState.value.suivant)
+    }
+
+    @Test
+    fun `la regle du livre ne survit pas a un Passage lance depuis une fiche livre`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterLivre(listOf(long, moyen))
+
+        vm.ecouter(passage)
+
+        assertNull(vm.uiState.value.suivant)
+    }
 }

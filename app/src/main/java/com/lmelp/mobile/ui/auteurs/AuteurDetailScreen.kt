@@ -35,12 +35,16 @@ import com.lmelp.mobile.ui.emissions.formatDateLong
 import com.lmelp.mobile.viewmodel.AuteurDetailViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import com.lmelp.mobile.ui.components.BookListCard
+import com.lmelp.mobile.ui.lecteur.EcouteListe
+import com.lmelp.mobile.ui.lecteur.RondListe
+import com.lmelp.mobile.ui.lecteur.rememberRondsListe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuteurDetailScreen(
     auteurId: String,
     repository: AuteursRepository,
+    ecoute: EcouteListe? = null,
     onBack: () -> Unit,
     onLivreClick: (String) -> Unit
 ) {
@@ -48,6 +52,7 @@ fun AuteurDetailScreen(
         factory = AuteurDetailViewModel.Factory(repository, auteurId)
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rondDe = rememberRondsListe(ecoute, uiState.auteur?.livres.orEmpty().map { it.livreId })
 
     Scaffold(
         topBar = {
@@ -73,7 +78,8 @@ fun AuteurDetailScreen(
                         items(auteur.livres, key = { it.livreId }) { livre ->
                             LivreParAuteurCard(
                                 livre = livre,
-                                onClick = { onLivreClick(livre.livreId) }
+                                onClick = { onLivreClick(livre.livreId) },
+                                rond = rondDe(livre.livreId)
                             )
                         }
                         if (auteur.livresHorsMasque.isNotEmpty()) {
@@ -99,9 +105,10 @@ fun AuteurDetailScreen(
 }
 
 @Composable
-fun LivreParAuteurCard(livre: LivreParAuteurUi, onClick: () -> Unit) {
+fun LivreParAuteurCard(livre: LivreParAuteurUi, onClick: () -> Unit, rond: RondListe? = null) {
     BookListCard(
         urlCover = livre.urlCover,
+        rond = rond,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clickable(onClick = onClick)

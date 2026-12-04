@@ -4,6 +4,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -28,7 +29,9 @@ import com.lmelp.mobile.ui.search.SearchScreen
 import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 import com.lmelp.mobile.data.ecoute.PassageEcoute
+import com.lmelp.mobile.ui.lecteur.EcouteListe
 import com.lmelp.mobile.ui.lecteur.toucherRond
+import com.lmelp.mobile.ui.lecteur.toucherRondLivre
 
 object Routes {
     const val HOME = "home"
@@ -74,6 +77,20 @@ fun LmelpNavHost(
         if (cleConfiguree) {
             { passage, passagesEmission -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it, passagesEmission) } }
         } else null
+    // Ronds des listes (Palmarès, OnKindle, Recommandations, Auteur, issue #214) : tous les Passages
+    // du livre à la suite. Reconstruit seulement quand le Passage ou l'état change, pas à chaque tick.
+    val ecouteListe = remember(cleConfiguree, lecteurState.passage, lecteurState.etat) {
+        EcouteListe(
+            repository = app.passagesRepository,
+            cleConfiguree = cleConfiguree,
+            lecteur = lecteurState.copy(positionMs = 0)
+        ) { passages ->
+            toucherRondLivre(
+                passages, lecteurViewModel.uiState.value,
+                lecteurViewModel::ecouterLivre, lecteurViewModel::basculerLecture
+            )
+        }
+    }
     val slideEnter = { slideInHorizontally { if (swipeDirection <= 0) it else -it } }
     val slideExit = { slideOutHorizontally { if (swipeDirection <= 0) -it else it } }
 
@@ -157,6 +174,7 @@ fun LmelpNavHost(
             AuteurDetailScreen(
                 auteurId = auteurId,
                 repository = app.auteursRepository,
+                ecoute = ecouteListe,
                 onBack = { navController.popBackStack() },
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) }
             )
@@ -170,6 +188,7 @@ fun LmelpNavHost(
             PalmaresScreen(
                 repository = app.palmaresRepository,
                 userPrefsRepository = app.userPreferencesRepository,
+                ecoute = ecouteListe,
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) }
             )
         }
@@ -198,6 +217,7 @@ fun LmelpNavHost(
             OnKindleScreen(
                 repository = app.onKindleRepository,
                 userPrefsRepository = app.userPreferencesRepository,
+                ecoute = ecouteListe,
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) },
                 onBack = { navController.popBackStack() }
             )
@@ -229,6 +249,7 @@ fun LmelpNavHost(
         ) {
             RecommendationsScreen(
                 repository = app.recommendationsRepository,
+                ecoute = ecouteListe,
                 onLivreClick = { navController.navigate(Routes.livreDetail(it)) }
             )
         }
