@@ -6,6 +6,8 @@ Vue d'ensemble des briques qui alimentent l'application lmelp-mobile : qui alime
 
 Le schéma se lit de haut en bas, dans l'ordre où circulent les données : Radio France, Automatisch, le back-office lmelp et ses services d'enrichissement, l'export, la release GitHub, puis le téléphone. À côté, lmelp-pap (Projet d'Archivage Patrimonial) croise l'INA, la Wayback Machine, radiofrance.fr et les émissions vérifiées de lmelp pour reconstituer les émissions de 1955 à 2016 : il publie sa liste sur GitHub et met les enregistrements retrouvés à disposition du back-office, qui les intègre comme épisodes. Survoler ou toucher une étiquette soulignée affiche son détail ; le bouton **Plein écran** l'agrandit.
 
+Les audios des émissions servent aussi à écouter les **Passages** (portions de l'audio d'une émission où les critiques parlent d'un livre) : lmelp-streaming, seule entrée exposée sur Internet par le reverse proxy DSM, les sert à l'appli derrière la clé d'écoute.
+
 ```mermaid
 flowchart TB
     subgraph RADIO["Radio France"]
@@ -28,6 +30,7 @@ flowchart TB
         EXPORT["lmelp-export"]
         PAP["lmelp-pap<br/>pap.lmelp.ascot63.synology.me"]
         AUDIOS[("Fichiers audio<br/>volume Docker du NAS")]
+        STREAM["lmelp-streaming<br/>lmelp-streaming.ascot63.synology.me"]
     end
 
     INA["INA<br/>catalogue.ina.fr"]
@@ -52,7 +55,7 @@ flowchart TB
     FF -->|"cookie@@manuel : copie du cookie<br/>valable ~30 min"| BACK
     CAL -->|"Synology Drive@@Synology Drive<br/>continu, quelques secondes"| DRIVE
     DRIVE -->|"metadata.db@@lecture seule ;<br/>relue dès que metadata.db change"| BACK
-    BACK <-->|"transcription@@ssh/scp : envoi audio, retour transcription<br/>réessai toutes les heures si PGX injoignable"| PGX
+    BACK <-->|"transcription@@ssh/scp : envoi audio, retour du .txt et du .json horodaté<br/>(Segments, puis repérage des Passages) ;<br/>PGX perdue à tout moment d'un cycle : pause, puis réessai toutes les heures<br/>(24 h au plus) ; manuel : retranscription de l'archive"| PGX
     BACK <-->|"validation@@manuel : Valider avec Babelio, Liaison Babelio,<br/>couvertures ; 1 requête / BABELIO_FAIR_SEC,<br/>empreinte Firefox"| BAB
     BACK -->|"avis critiques@@manuel : Génération Avis Critiques"| AZ
     BACK <-->|"lecture/écriture@@chaque action"| MONGO
@@ -68,11 +71,15 @@ flowchart TB
     RF -->|"fiches@@manuel : fiches d'émission<br/>des pages podcast radiofrance.fr"| PAP
     MONGO <-->|"episodes + pap_*@@manuel : lecture seule des épisodes lmelp<br/>(collection episodes, émissions vérifiées) ;<br/>lecture/écriture des collections pap_* :<br/>maturité des enregistrements, vérification des URL des intégraux,<br/>arbitrages, fiches pap_remises des enregistrements mis à disposition"| PAP
     BACK <-->|"intégraux@@/volume1/docker/lmelp/audios<br/>intégraux valides des émissions,<br/>dont ceux des émissions anciennes livrées par pap"| AUDIOS
+    BACK -->|"clé d'écoute@@QR code depuis la page Configuration mobile ;<br/>invalidable à tout moment"| MOB
+    AUDIOS -->|"audio@@lecture seule (AUDIO_PATH)"| STREAM
+    STREAM -->|"vérification@@la clé est vérifiée par le back-office (auth_request),<br/>et gardée 60 s en cache ;<br/>les signalements lui sont relayés (source mobile)"| BACK
+    STREAM <-->|"audio et signalements@@l'audio avec Range, derrière la clé d'écoute ;<br/>signalement d'un Passage mal découpé"| MOB
     PAP <-->|"enregistrements@@/volume1/docker/lmelp/pap/audios : enregistrements rapatriés ;<br/>manuel, bouton Mettre à disposition de lmelp :<br/>copie vers audios/année/nom du back-office (/audios-lmelp)"| AUDIOS
     PAP -->|"interface web@@réseau local uniquement :<br/>reverse proxy DSM, port 8085 du NAS"| LAPTOP
     PAP -->|"publication@@manuel : bouton Publier<br/>commit des CSV, push sur main"| REPO
     AUTO -->|"notification@@notification d'un nouvel épisode"| NTFY
-    BACK -->|"notifications@@chaque étape traitée,<br/>dont l'intégration d'une émission ancienne (préfixe pap)"| NTFY
+    BACK -->|"notifications@@chaque étape traitée,<br/>dont l'intégration d'une émission ancienne (préfixe pap) ;<br/>PGX injoignable, bilan de l'archive"| NTFY
     EXPORT -->|"publication / échec@@nouvelles données publiées ;<br/>premier échec, puis rétablissement"| NTFY
     PAP -->|"notification@@résultat de chaque publication<br/>de la liste (bouton Publier)"| NTFY
     NTFY -->|"notifications"| PHONE
@@ -80,7 +87,7 @@ flowchart TB
 
 ## Mise à jour du code
 
-Indépendante du flux de données. Un push sur `main` reconstruit les images Docker concernées par les fichiers modifiés (back-office-lmelp, `lmelp-export` de lmelp-mobile, `lmelp-mongo` de docker-lmelp, lmelp-pap), que Watchtower installe sur le NAS, et publie une préversion de l'appli si le push la modifie ; un tag `vX.Y.Z` publie une version de l'appli. L'appli détecte elle-même les deux (voir [Installer et mettre à jour l'appli](user/installer_mettre_a_jour.md)). La publication de la liste lmelp-pap (bouton **Publier**) ne reconstruit pas l'image : son push ne touche que les CSV de `data/`, en dehors des chemins qui déclenchent `docker.yml` (voir le tableau des déclencheurs).
+Indépendante du flux de données. Un push sur `main` reconstruit les images Docker concernées par les fichiers modifiés (back-office-lmelp, qui publie aussi `lmelp-streaming`, `lmelp-export` de lmelp-mobile, `lmelp-mongo` de docker-lmelp, lmelp-pap), que Watchtower installe sur le NAS, et publie une préversion de l'appli si le push la modifie ; un tag `vX.Y.Z` publie une version de l'appli. L'appli détecte elle-même les deux (voir [Installer et mettre à jour l'appli](user/installer_mettre_a_jour.md)). La publication de la liste lmelp-pap (bouton **Publier**) ne reconstruit pas l'image : son push ne touche que les CSV de `data/`, en dehors des chemins qui déclenchent `docker.yml` (voir le tableau des déclencheurs).
 
 ```mermaid
 flowchart TB
@@ -99,6 +106,7 @@ flowchart TB
         EXPORT["lmelp-export"]
         MONGO[("MongoDB<br/>lmelp-mongo")]
         PAP["lmelp-pap"]
+        STREAM["lmelp-streaming"]
     end
 
     subgraph PHONE["Téléphone"]
@@ -113,6 +121,7 @@ flowchart TB
     WT -->|"recrée@@recrée le conteneur<br/>sur la nouvelle image"| EXPORT
     WT -->|"recrée@@recrée le conteneur mongo<br/>sur la nouvelle image lmelp-mongo"| MONGO
     WT -->|"recrée@@recrée le conteneur pap<br/>sur la nouvelle image lmelp-pap"| PAP
+    WT -->|"recrée@@recrée le conteneur streaming<br/>sur la nouvelle image lmelp-streaming<br/>(3e image de la CI de back-office-lmelp)"| STREAM
     PREV -->|"nouvelle version@@détection au lancement de l'appli (badge) ;<br/>À propos : Télécharger et installer"| MOB
     APK -->|"nouvelle version@@détection au lancement de l'appli (badge) ;<br/>À propos : Télécharger et installer"| MOB
 ```
@@ -125,8 +134,12 @@ Le tableau reprend chaque flux en détail.
 |---|---|
 | RSS → Automatisch → back-office (`POST /api/rss/sync` puis `/api/pgx/transcription/start`) | publication d'un nouvel épisode dans le flux RSS, qu'Automatisch interroge **toutes les 15 minutes** (valeur par défaut d'un flux Automatisch, aucun intervalle configuré) |
 | Ajout d'une émission absente du RSS | manuel, page **Ajouter une émission** (URL de la page radiofrance.fr) |
-| Intégration d'une émission ancienne livrée par lmelp-pap (fiche `pap_remises` + audio copié dans le dossier audio de lmelp) | **manuel**, émission par émission, page **Émissions anciennes** du back-office (`/emissions-anciennes`, bouton **Intégrer**), ni Automatisch ni pap ; le back-office vérifie l'empreinte SHA-256 du fichier, crée l'épisode (`source: "pap"`, `pap_remise_id`), puis lance la transcription PGX en mode `api` (réessai toutes les heures si PGX est injoignable), comme pour l'ajout depuis radiofrance.fr. pap n'écrit jamais dans `episodes`, le back-office jamais dans `pap_remises`, et il ne renomme ni ne déplace le fichier audio. Tuile d'accueil **Émissions anciennes à intégrer** (clé `pap_remises_a_integrer_count`) : fiches `pap_remises` pas encore intégrées dont le fichier est présent, lecture seule, recalculée à l'affichage de l'accueil dans le cache du dashboard (5 min, bouton **Actualiser** pour forcer, baisse aussitôt après une intégration) ; une ligne `WARNING` par fichier absent dans les logs du backend (`fiche pap <_id> : fichier absent dans …`) signale un montage `/audios-lmelp` ↔ `/app/audios` mal réglé ([castorfou/back-office-lmelp#379](https://github.com/castorfou/back-office-lmelp/pull/379)) |
-| Transcription PGX (ssh/scp : envoi de l'audio, retour de la transcription) | lancée par Automatisch ou à la main ; réessai **toutes les heures** si PGX est injoignable |
+| Intégration d'une émission ancienne livrée par lmelp-pap (fiche `pap_remises` + audio copié dans le dossier audio de lmelp) | **manuel**, émission par émission, page **Émissions anciennes** du back-office (`/emissions-anciennes`, bouton **Intégrer**), ni Automatisch ni pap ; le back-office vérifie l'empreinte SHA-256 du fichier, crée l'épisode (`source: "pap"`, `pap_remise_id`), puis lance la transcription PGX en mode `api` (PGX injoignable : pause puis réessai, voir la ligne Transcription PGX), comme pour l'ajout depuis radiofrance.fr. pap n'écrit jamais dans `episodes`, le back-office jamais dans `pap_remises`, et il ne renomme ni ne déplace le fichier audio. Tuile d'accueil **Émissions anciennes à intégrer** (clé `pap_remises_a_integrer_count`) : fiches `pap_remises` pas encore intégrées dont le fichier est présent, lecture seule, recalculée à l'affichage de l'accueil dans le cache du dashboard (5 min, bouton **Actualiser** pour forcer, baisse aussitôt après une intégration) ; une ligne `WARNING` par fichier absent dans les logs du backend (`fiche pap <_id> : fichier absent dans …`) signale un montage `/audios-lmelp` ↔ `/app/audios` mal réglé ([castorfou/back-office-lmelp#379](https://github.com/castorfou/back-office-lmelp/pull/379)) |
+| Transcription PGX (ssh/scp : envoi de l'audio, retour de la transcription) | lancée par Automatisch ou à la main ; lmelp rapatrie le `.txt` **et** le `.json` horodaté de whisper (`-oj --max-context 0`), et une transcription n'est terminée qu'avec ce `.json` : il donne les **Segments** (`episode_segments`), à partir desquels le backend repère aussitôt les **Passages** (`passages`). **À n'importe quel moment d'un cycle**, manuel ou automatique, la file relocalise PGX après un échec : PGX introuvable, elle se met en **pause**, retente **toutes les heures pendant 24 h au plus**, puis reprend au **même épisode** ; **Réessayer maintenant** reste possible depuis la page ([castorfou/back-office-lmelp#443](https://github.com/castorfou/back-office-lmelp/pull/443)) |
+| Retranscription de l'archive | **manuel**, lancée une seule fois : bouton de la page **Transcriptions PGX**, qui retranscrit sur PGX tous les épisodes sans Segments (environ 19 h) ; la transcription texte de ces épisodes est **remplacée**, et un nouvel épisode arrivé pendant la passe passe juste après l'épisode en cours. Pas de notification par épisode : un bilan à la fin (« Archive retranscrite (horodatage) » ou « Retranscription de l'archive interrompue », avec les nombres de réussites, d'échecs et d'épisodes non traités) ; l'épisode nouveau transcrit pendant la passe garde sa notification habituelle |
+| Écoute d'un Passage (lmelp-streaming) | **à chaque écoute** depuis l'appli ou le lecteur web du back-office : `GET /audios/<audio_rel_filename>` (l'audio tel quel, avec Range) derrière la **clé d'écoute** (`X-Lmelp-Cle` ou `?cle=`), vérifiée par le back-office (`auth_request`, `/api/cle-ecoute/verifier`) et gardée 60 s en cache. nginx, image `ghcr.io/castorfou/lmelp-streaming` (label Watchtower `com.centurylinklabs.watchtower.enable`), seule entrée exposée sur Internet par le reverse proxy DSM (`lmelp-streaming.ascot63.synology.me`) ; publié sur `127.0.0.1:${STREAMING_PORT:-8082}`, lit `AUDIO_PATH` en lecture seule, appelle `backend:8000` (`/api/cle-ecoute/verifier`, `/api/signalements`) ([castorfou/docker-lmelp#106](https://github.com/castorfou/docker-lmelp/pull/106)) |
+| Clé d'écoute | **manuel**, page **Configuration mobile** du back-office : QR code que l'appli scanne (À propos → Scanner le QR code) ou clé saisie à la main ; la clé vit dans MongoDB (`parametres`) et le back-office peut l'**invalider** à tout moment |
+| Signalement d'un Passage mal découpé | **manuel**, depuis le lecteur web du back-office ou de l'appli (`POST /signalements` sur lmelp-streaming, relayé au back-office `/api/signalements`, source `mobile`) ; stocké dans `signalements`, traité dans le back-office (tuile **Passages signalés**, page des signalements) et clos par une correction du Passage ou par un rejet ; l'appli garde en file les signalements qu'elle n'a pas pu envoyer |
 | Avis critiques (LLM) | manuel, page **Génération Avis Critiques** |
 | Babelio (Valider avec Babelio, Liaison Babelio, couvertures) | manuel uniquement (aucune requête à l'ouverture des pages), 1 requête par `BABELIO_FAIR_SEC`, empreinte Firefox ; cookie copié depuis Firefox **connecté** à Babelio, valable ~30 min |
 | Calibre laptop → copie Drive | **continu** (Synology Drive, quelques secondes) |
@@ -134,17 +147,17 @@ Le tableau reprend chaque flux en détail.
 | Copie Drive → Calibre-Web-Automated | **chaque nuit à 00:05 heure de Paris** (tâche planifiée DSM, CWA seulement) |
 | MongoDB + Calibre (livres lus) → `lmelp-export` → release `data-v{N}` | **toutes les heures** (`PUBLISH_INTERVAL`), publication seulement si le contenu a changé (la release est alors republiée sur place) ; immédiat avec `docker exec lmelp-export export-and-publish-release` |
 | Release → app mobile | détection au lancement de l'app (point vert) ; téléchargement **manuel** (À propos → Vérifier les mises à jour) |
-| Nouvelle version de code | push sur `main` → CI → images ghcr.io → Watchtower recrée les conteneurs : back-office (back-office-lmelp), `lmelp-export` (lmelp-mobile), `mongo` sur l'image `lmelp-mongo` (docker-lmelp, `build-mongo-image.yml` : push touchant `mongodb.Dockerfile`, `scripts/` ou `config/mongod.conf`), `lmelp-pap` (lmelp-pap, `docker.yml` : push touchant `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `Dockerfile`, `.dockerignore`, le workflow ou `scripts/fumee_image.sh`, donc pas une publication de la liste, qui ne touche que `data/`) |
+| Nouvelle version de code | push sur `main` → CI → images ghcr.io → Watchtower recrée les conteneurs : back-office (back-office-lmelp), `lmelp-export` (lmelp-mobile), `lmelp-streaming` (3e image de back-office-lmelp, `docker-publish.yml`, ajoutée à l'appel Watchtower `IMAGES`), `mongo` sur l'image `lmelp-mongo` (docker-lmelp, `build-mongo-image.yml` : push touchant `mongodb.Dockerfile`, `scripts/` ou `config/mongod.conf`), `lmelp-pap` (lmelp-pap, `docker.yml` : push touchant `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `Dockerfile`, `.dockerignore`, le workflow ou `scripts/fumee_image.sh`, donc pas une publication de la liste, qui ne touche que `data/`) |
 | Préversion de l'appli → release `app-preview` | push sur `main` qui touche l'appli (`app-preview.yml`), APK `X.Y.Z+N` ; rien si aucun commit depuis le dernier tag |
 | Version de l'appli → release `vX.Y.Z` | tag `vX.Y.Z` (`release.yml`) |
 | Release de l'appli → app mobile | détection au lancement de l'app (badge) ; installation **manuelle** (À propos → Télécharger et installer) |
 | Sources de lmelp-pap (INA, Wayback Machine, radiofrance.fr, MongoDB lmelp) | **manuel**, aucune tâche planifiée : une collecte par source (`lmelp-pap emissions`), mise en cache et pas relancée une fois terminée, sauf `--refresh` ; MongoDB : `masque_et_la_plume.episodes` en lecture seule (émissions vérifiées) ; les écritures de pap, arbitrages compris, vont dans les collections `pap_*` (ligne suivante) |
-| Fichiers audio (volume Docker du NAS) | back-office : `/volume1/docker/lmelp/audios` (`AUDIO_PATH`), intégraux valides des émissions, écrits à chaque téléchargement audio ; lmelp-pap : `/volume1/docker/lmelp/pap/audios` (`PAP_PATH_HOTE`, monté sur `/data`, qui contient aussi `cache/`, `processed/`, `logs/` et `depot/`, clone git de la publication), enregistrements rapatriés, avec le dossier du back-office monté sur `/audios-lmelp` pour la mise à disposition ; `cache/` et `processed/` de pap amorcés à la main depuis le dépôt lmelp-pap |
+| Fichiers audio (volume Docker du NAS) | back-office : `/volume1/docker/lmelp/audios` (`AUDIO_PATH`), intégraux valides des émissions, écrits à chaque téléchargement audio, lus en lecture seule par lmelp-streaming ; lmelp-pap : `/volume1/docker/lmelp/pap/audios` (`PAP_PATH_HOTE`, monté sur `/data`, qui contient aussi `cache/`, `processed/`, `logs/` et `depot/`, clone git de la publication), enregistrements rapatriés, avec le dossier du back-office monté sur `/audios-lmelp` pour la mise à disposition ; `cache/` et `processed/` de pap amorcés à la main depuis le dépôt lmelp-pap |
 | lmelp-pap ↔ MongoDB (collections `pap_*`) | pap reçoit `MONGO_URI=mongodb://mongo:27017` et `MONGO_DB` (`masque_et_la_plume` par défaut) : ses collections `pap_*` (maturité des enregistrements, vérification des URL des intégraux, ADR 0004 de lmelp-pap ; arbitrages, [castorfou/lmelp-pap#65](https://github.com/castorfou/lmelp-pap/issues/65), après un import unique des arbitrages existants par `lmelp-pap arbitrages importer` ; fiches `pap_remises`) sont dans la base `masque_et_la_plume` du service `mongo` ; vérification des URL **manuelle**, page `/liste` de pap, bouton **Vérifier les URL des intégraux** (`POST /api/verifications`) |
 | lmelp-pap → back-office (mise à disposition d'un enregistrement) | **manuel**, bouton **Mettre à disposition de lmelp** de pap : copie de `pap/audios/<année>/<nom>` vers `audios/<année>/<nom>` du back-office (dossier `AUDIO_PATH`, monté sur `/audios-lmelp` dans pap et sur `/app/audios` dans le backend) et fiche dans la collection `pap_remises` ([castorfou/docker-lmelp#102](https://github.com/castorfou/docker-lmelp/pull/102)) |
 | lmelp-pap → dépôt GitHub `castorfou/lmelp-pap` | **manuel**, bouton **Publier** de l'appli : commit des CSV de la liste dans le clone `/data/depot` du conteneur (`/volume1/docker/lmelp/pap/depot` sur le NAS), push sur `main` (commit `chore(data): publication depuis le NAS`) avec `PAP_GH_TOKEN`, jeton fine-grained propre à pap (contents:write sur lmelp-pap seul), distinct du `GH_TOKEN` de `lmelp-export` ([castorfou/docker-lmelp#104](https://github.com/castorfou/docker-lmelp/pull/104)) |
 | lmelp-pap → navigateur | appli web sur le réseau local uniquement : `https://pap.lmelp.ascot63.synology.me` (reverse proxy DSM, port 8085 du NAS, 8090 dans le conteneur) |
-| Notifications ntfy | Automatisch : nouvel épisode ; back-office : chaque étape traitée, dont l'intégration d'une émission ancienne (préfixe `pap`, « Nouvel épisode Le Masque et la Plume intégré — jj/mm/aa », message = titre de l'épisode) ; `lmelp-export` : nouvelles données publiées, premier échec, puis rétablissement ; lmelp-pap : résultat de chaque publication (titres `pap - …`), même topic (`NTFY_SERVER_URL` / `NTFY_TOPIC`) |
+| Notifications ntfy | Automatisch : nouvel épisode ; back-office : chaque étape traitée, dont l'intégration d'une émission ancienne (préfixe `pap`, « Nouvel épisode Le Masque et la Plume intégré — jj/mm/aa », message = titre de l'épisode), l'alerte « PGX injoignable — transcription en attente » (**une fois par attente**, au démarrage d'un cycle automatique comme quand PGX se perd en cours de cycle), le bilan de fin de la retranscription de l'archive (voir la ligne correspondante) ; `lmelp-export` : nouvelles données publiées, premier échec, puis rétablissement ; lmelp-pap : résultat de chaque publication (titres `pap - …`), même topic (`NTFY_SERVER_URL` / `NTFY_TOPIC`) |
 | Sauvegarde MongoDB | **hebdomadaire** (anacron dans `lmelp-mongo`, horaires en UTC) |
 
 !!! note "La release `data-v{N}` est republiée sur place"
