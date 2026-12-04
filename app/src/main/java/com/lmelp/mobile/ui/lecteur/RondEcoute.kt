@@ -51,3 +51,39 @@ fun toucherRond(
         ActionRond.BasculerLecture -> basculerLecture()
     }
 }
+
+/** Rond d'un livre dans une liste (issue #214) : son état et sa couleur (doré si tout est vérifié). */
+data class EtatRondLivre(val affichage: AffichageRond, val action: ActionRond, val verifie: Boolean)
+
+/**
+ * Rond d'un livre dans une liste (issue #214) : il représente tous les [passages] du livre. Il suit
+ * le lecteur dès que celui-ci joue l'un d'eux, ou même un Passage du même livre lancé d'ailleurs
+ * (fiche émission), reconnu par son seul `livreId`. Doré seulement si tous sont vérifiés.
+ */
+fun etatRondLivre(passages: List<PassageEcoute>, lecteur: LecteurUiState): EtatRondLivre {
+    val verifie = passages.isNotEmpty() && passages.all { it.verifie }
+    val livreId = passages.firstOrNull()?.livreId
+    val courant = lecteur.passage?.takeIf { it.livreId == livreId }
+    val etat = if (courant == null) {
+        EtatRondEcoute(AffichageRond.Ecouter, ActionRond.Ecouter)
+    } else {
+        etatRondEcoute(courant.episodeId, courant.livreId, lecteur)
+    }
+    return EtatRondLivre(etat.affichage, etat.action, verifie)
+}
+
+/**
+ * Tap sur le rond d'un livre (issue #214), décidé au moment du tap comme [toucherRond] : lance
+ * tous les [passages] du livre à la suite, ou met en pause / reprend s'il est déjà dans le lecteur.
+ */
+fun toucherRondLivre(
+    passages: List<PassageEcoute>,
+    lecteur: LecteurUiState,
+    ecouter: (List<PassageEcoute>) -> Unit,
+    basculerLecture: () -> Unit
+) {
+    when (etatRondLivre(passages, lecteur).action) {
+        ActionRond.Ecouter -> ecouter(passages)
+        ActionRond.BasculerLecture -> basculerLecture()
+    }
+}

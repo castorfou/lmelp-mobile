@@ -47,16 +47,25 @@ import com.lmelp.mobile.viewmodel.PalmaresUiState
 import com.lmelp.mobile.viewmodel.PalmaresViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import com.lmelp.mobile.ui.components.BookListCard
+import com.lmelp.mobile.ui.lecteur.EcouteListe
+import com.lmelp.mobile.ui.lecteur.RondListe
+import com.lmelp.mobile.ui.lecteur.rememberRondsListe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PalmaresScreen(
     repository: PalmaresRepository,
     userPrefsRepository: UserPreferencesRepository? = null,
+    ecoute: EcouteListe? = null,
     onLivreClick: (String) -> Unit
 ) {
     val viewModel: PalmaresViewModel = viewModel(factory = PalmaresViewModel.Factory(repository, userPrefsRepository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Les deux modes (critiques, personnel) : les livres du Masque affichés ont chacun leur rond
+    val rondDe = rememberRondsListe(
+        ecoute,
+        uiState.palmares.map { it.livreId } + uiState.monPalmares.mapNotNull { it.livreId }
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -79,6 +88,7 @@ fun PalmaresScreen(
             onSetPalmaresMode = { viewModel.setPalmaresMode(it) },
             onSetMonPalmaresTriMode = { viewModel.setMonPalmaresTriMode(it) },
             onToggleHorsMasque = { viewModel.setShowHorsMasque(!uiState.showHorsMasque) },
+            rondDe = rondDe,
             modifier = Modifier.padding(padding)
         )
     }
@@ -94,7 +104,8 @@ fun PalmaresContent(
     onSetPalmaresMode: (PalmaresMode) -> Unit,
     onSetMonPalmaresTriMode: (MonPalmaresTriMode) -> Unit,
     onToggleHorsMasque: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rondDe: (String?) -> RondListe? = { null }
 ) {
     Column(modifier = modifier) {
         // Bascule Palmarès critiques / Mon palmarès
@@ -175,12 +186,12 @@ fun PalmaresContent(
                 EmptyState("Palmarès vide")
             uiState.palmaresMode == PalmaresMode.PERSONNEL -> LazyColumn {
                 items(uiState.monPalmares, key = { it.id }) { item ->
-                    MonPalmaresCard(item = item, onLivreClick = onLivreClick)
+                    MonPalmaresCard(item = item, onLivreClick = onLivreClick, rond = rondDe(item.livreId))
                 }
             }
             else -> LazyColumn {
                 items(uiState.palmares, key = { it.livreId }) { item ->
-                    PalmaresCard(item = item, onClick = { onLivreClick(item.livreId) })
+                    PalmaresCard(item = item, onClick = { onLivreClick(item.livreId) }, rond = rondDe(item.livreId))
                 }
             }
         }
@@ -188,9 +199,10 @@ fun PalmaresContent(
 }
 
 @Composable
-fun PalmaresCard(item: PalmaresUi, onClick: () -> Unit) {
+fun PalmaresCard(item: PalmaresUi, onClick: () -> Unit, rond: RondListe? = null) {
     BookListCard(
         urlCover = item.urlCover,
+        rond = rond,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clickable(onClick = onClick)
@@ -228,10 +240,11 @@ fun PalmaresCard(item: PalmaresUi, onClick: () -> Unit) {
 }
 
 @Composable
-fun MonPalmaresCard(item: MonPalmaresItemUi, onLivreClick: (String) -> Unit) {
+fun MonPalmaresCard(item: MonPalmaresItemUi, onLivreClick: (String) -> Unit, rond: RondListe? = null) {
     val isClickable = item.livreId != null
     BookListCard(
         urlCover = item.urlCover,
+        rond = rond,
         coverData = item.coverData,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)

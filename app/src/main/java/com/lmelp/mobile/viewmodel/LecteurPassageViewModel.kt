@@ -12,6 +12,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.SAUT_LECTURE_MS
 import com.lmelp.mobile.data.ecoute.SautPassage
 import com.lmelp.mobile.data.ecoute.passageSuivant
+import com.lmelp.mobile.data.ecoute.passageSuivantDuLivre
 import com.lmelp.mobile.data.ecoute.requetePassage
 import com.lmelp.mobile.data.ecoute.sautDansPassage
 import com.lmelp.mobile.data.remote.DEFAULT_RETRY_DELAYS_MS
@@ -71,8 +72,11 @@ class LecteurPassageViewModel(
     private var reessaisFaits = 0
     private var suiviPosition: Job? = null
     private var reessai: Job? = null
-    /** Passages écoutables de l'émission en cours, d'où vient le Passage suivant (#200). */
-    private var passagesEmission: List<PassageEcoute> = emptyList()
+    /**
+     * Règle du Passage suivant, fixée par la façon dont l'écoute a été lancée : celui de
+     * l'émission (#200) ou celui du livre (#214). Un Passage seul n'en propose pas.
+     */
+    private var regleSuivant: (PassageEcoute) -> PassageEcoute? = { null }
 
     init {
         lecteur.definirEcouteur(::onEvenement)
@@ -89,8 +93,18 @@ class LecteurPassageViewModel(
      * le suivant à la fin (issue #200). Vide depuis la fiche livre : pas de suivant.
      */
     fun ecouter(passage: PassageEcoute, passagesEmission: List<PassageEcoute> = emptyList()) {
-        this.passagesEmission = passagesEmission
+        regleSuivant = { passageSuivant(passagesEmission, it) }
         jouer(passage)
+    }
+
+    /**
+     * Rond d'un livre dans une liste (issue #214) : joue le premier de ses [passages] et propose
+     * les autres à la suite, d'une émission à l'autre. Liste vide : rien ne se passe.
+     */
+    fun ecouterLivre(passages: List<PassageEcoute>) {
+        val premier = passages.firstOrNull() ?: return
+        regleSuivant = { passageSuivantDuLivre(passages, it) }
+        jouer(premier)
     }
 
     /** Bouton « Suivant : <titre> » : pas d'enchaînement automatique, l'auditeur choisit. */
@@ -101,7 +115,7 @@ class LecteurPassageViewModel(
 
     private fun jouer(passage: PassageEcoute) {
         _uiState.update {
-            it.copy(passage = passage, positionMs = 0, suivant = passageSuivant(passagesEmission, passage))
+            it.copy(passage = passage, positionMs = 0, suivant = regleSuivant(passage))
         }
         lancer(passage, 0)
     }
@@ -154,7 +168,7 @@ class LecteurPassageViewModel(
     private fun cacherLecteur() {
         reessai?.cancel()
         arreterSuivi()
-        passagesEmission = emptyList()
+        regleSuivant = { null }
         _uiState.update { LecteurUiState(cleConfiguree = it.cleConfiguree) }
     }
 

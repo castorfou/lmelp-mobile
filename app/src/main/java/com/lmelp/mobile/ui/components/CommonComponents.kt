@@ -22,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.lmelp.mobile.ui.lecteur.RondListe
+import com.lmelp.mobile.ui.lecteur.ZoneRondListe
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,12 +85,15 @@ object BookListCardDefaults {
  * Sans couverture, un bloc neutre de même taille garde les textes alignés d'une carte à l'autre.
  *
  * Le padding externe et le clic sont fournis par l'appelant via [modifier].
+ * [rond] : le rond ▶ des Passages du livre (issue #214), dans une zone d'action séparée à droite ;
+ * null (pas de clé d'écoute, pas de Passage), la carte garde sa mise en page habituelle.
  */
 @Composable
 fun BookListCard(
     urlCover: String?,
     modifier: Modifier = Modifier,
     coverData: ByteArray? = null,
+    rond: RondListe? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val coverModel: Any? = urlCover ?: coverData
@@ -128,6 +133,8 @@ fun BookListCard(
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
             )
+            // Rond ▶ des Passages du livre : zone d'action à droite, sur toute la hauteur (issue #214)
+            rond?.let { ZoneRondListe(it) }
         }
     }
 }

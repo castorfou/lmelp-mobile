@@ -52,11 +52,15 @@ Barre fixée en bas d'écran qui joue un Passage (recul de 10 s, lecture/pause, 
 _Avoid_ : player, mini-lecteur
 
 **Rond ▶** :
-Bouton rond devant un livre ou une émission dont le Passage est écoutable, affiché seulement avec une clé d'écoute. Il suit le Lecteur de Passages : ▶ si son Passage n'est pas en cours de lecture, ⏸ pendant la lecture, spinner pendant le chargement. Un tap lance le Passage depuis le début, ou met en pause et reprend s'il est déjà dans le lecteur. Doré si le Passage est vérifié.
+Bouton rond devant un livre ou une émission dont le Passage est écoutable, affiché seulement avec une clé d'écoute. Dans une liste de livres, il se trouve dans une zone d'action à droite de la carte et vaut pour tous les Passages du livre (doré s'ils sont tous vérifiés). Il suit le Lecteur de Passages : ▶ si son Passage n'est pas en cours de lecture, ⏸ pendant la lecture, spinner pendant le chargement. Un tap lance le Passage depuis le début, ou met en pause et reprend s'il est déjà dans le lecteur. Doré si le Passage est vérifié.
 _Avoid_ : bouton play, bouton écouter
 
+**Passages d'un livre** :
+Tous les Passages d'un même livre, un par émission où il a été présenté. Le rond ▶ d'un livre dans une liste (Palmarès, OnKindle, Recommandations, Auteur) les lit à la suite, du plus long au plus court, à égalité du plus récent au plus ancien. Doré seulement si tous sont vérifiés.
+_Avoid_ : playlist
+
 **Passage suivant** :
-Passage du livre suivant dans la même émission, proposé (jamais enchaîné automatiquement) à la fin du Passage écouté depuis la fiche émission. Aucun depuis la fiche livre.
+Passage proposé (jamais enchaîné automatiquement) à la fin du Passage écouté. Depuis la fiche émission, c'est celui du livre suivant dans la même émission. Depuis le rond ▶ d'un livre dans une liste, c'est un autre Passage du même livre (voir Passages d'un livre). Aucun depuis la fiche livre.
 _Avoid_ : prochain extrait, piste suivante
 
 **Signalement** :

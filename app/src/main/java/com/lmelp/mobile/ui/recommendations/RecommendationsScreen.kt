@@ -35,17 +35,22 @@ import com.lmelp.mobile.viewmodel.RecommendationsUiState
 import com.lmelp.mobile.viewmodel.RecommendationsViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import com.lmelp.mobile.ui.components.BookListCard
+import com.lmelp.mobile.ui.lecteur.EcouteListe
+import com.lmelp.mobile.ui.lecteur.RondListe
+import com.lmelp.mobile.ui.lecteur.rememberRondsListe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecommendationsScreen(
     repository: RecommendationsRepository,
+    ecoute: EcouteListe? = null,
     onLivreClick: (String) -> Unit
 ) {
     val viewModel: RecommendationsViewModel = viewModel(
         factory = RecommendationsViewModel.Factory(repository)
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rondDe = rememberRondsListe(ecoute, uiState.recommendations.map { it.livreId })
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -63,6 +68,7 @@ fun RecommendationsScreen(
         RecommendationsContent(
             uiState = uiState,
             onLivreClick = onLivreClick,
+            rondDe = rondDe,
             modifier = Modifier.padding(padding)
         )
     }
@@ -72,7 +78,8 @@ fun RecommendationsScreen(
 fun RecommendationsContent(
     uiState: RecommendationsUiState,
     onLivreClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rondDe: (String?) -> RondListe? = { null }
 ) {
     when {
         uiState.isLoading -> LoadingIndicator(modifier)
@@ -80,16 +87,17 @@ fun RecommendationsContent(
         uiState.recommendations.isEmpty() -> EmptyState("Aucun conseil disponible", modifier)
         else -> LazyColumn(modifier = modifier) {
             items(uiState.recommendations, key = { it.livreId }) { item ->
-                RecommendationCard(item = item, onClick = { onLivreClick(item.livreId) })
+                RecommendationCard(item = item, onClick = { onLivreClick(item.livreId) }, rond = rondDe(item.livreId))
             }
         }
     }
 }
 
 @Composable
-fun RecommendationCard(item: RecommendationUi, onClick: () -> Unit) {
+fun RecommendationCard(item: RecommendationUi, onClick: () -> Unit, rond: RondListe? = null) {
     BookListCard(
         urlCover = item.urlCover,
+        rond = rond,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clickable(onClick = onClick)

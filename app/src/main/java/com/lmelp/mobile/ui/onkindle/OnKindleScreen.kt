@@ -59,12 +59,16 @@ import com.lmelp.mobile.viewmodel.OnKindleViewModel
 import com.lmelp.mobile.viewmodel.TriMode
 import androidx.compose.ui.text.style.TextOverflow
 import com.lmelp.mobile.ui.components.BookListCard
+import com.lmelp.mobile.ui.lecteur.EcouteListe
+import com.lmelp.mobile.ui.lecteur.RondListe
+import com.lmelp.mobile.ui.lecteur.rememberRondsListe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnKindleScreen(
     repository: OnKindleRepository,
     userPrefsRepository: PinnedReadingStorage? = null,
+    ecoute: EcouteListe? = null,
     onLivreClick: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -72,6 +76,7 @@ fun OnKindleScreen(
         factory = OnKindleViewModel.Factory(repository, userPrefsRepository)
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rondDe = rememberRondsListe(ecoute, uiState.livres.map { it.livreId })
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -95,6 +100,7 @@ fun OnKindleScreen(
             onToggleNonLus = { viewModel.setAfficherNonLus(!uiState.afficherNonLus) },
             onSetTriMode = { viewModel.setTriMode(it) },
             onTogglePin = { viewModel.togglePin(it) },
+            rondDe = rondDe,
             modifier = Modifier.padding(padding)
         )
     }
@@ -108,7 +114,8 @@ fun OnKindleContent(
     onToggleNonLus: () -> Unit,
     onSetTriMode: (TriMode) -> Unit,
     onTogglePin: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rondDe: (String?) -> RondListe? = { null }
 ) {
     Column(modifier = modifier) {
         Row(
@@ -182,7 +189,8 @@ fun OnKindleContent(
                             onClick = if (item.discusseAuMasque) {
                                 { onLivreClick(item.livreId) }
                             } else null,
-                            onTogglePin = { onTogglePin(item.livreId) }
+                            onTogglePin = { onTogglePin(item.livreId) },
+                            rond = rondDe(item.livreId)
                         )
                     }
                     if (pinnedLivres.isNotEmpty() && nonPinnedLivres.isNotEmpty()) {
@@ -199,7 +207,8 @@ fun OnKindleContent(
                             onClick = if (item.discusseAuMasque) {
                                 { onLivreClick(item.livreId) }
                             } else null,
-                            onTogglePin = { onTogglePin(item.livreId) }
+                            onTogglePin = { onTogglePin(item.livreId) },
+                            rond = rondDe(item.livreId)
                         )
                     }
                 }
@@ -213,7 +222,8 @@ fun OnKindleContent(
 fun OnKindleCard(
     item: OnKindleUi,
     onClick: (() -> Unit)?,
-    onTogglePin: () -> Unit
+    onTogglePin: () -> Unit,
+    rond: RondListe? = null
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
@@ -221,6 +231,7 @@ fun OnKindleCard(
     BookListCard(
         urlCover = item.urlCover,
         coverData = item.coverData,
+        rond = rond,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .combinedClickable(

@@ -23,6 +23,7 @@ import com.lmelp.mobile.data.repository.LivresRepository
 import com.lmelp.mobile.data.repository.MetadataRepository
 import com.lmelp.mobile.data.repository.OnKindleRepository
 import com.lmelp.mobile.data.repository.PalmaresRepository
+import com.lmelp.mobile.data.repository.PassagesRepository
 import com.lmelp.mobile.data.repository.RecommendationsRepository
 import com.lmelp.mobile.data.repository.SearchRepository
 import com.lmelp.mobile.data.repository.UserPreferencesRepository
@@ -92,6 +93,7 @@ class LmelpApp : Application() {
     }
     val palmaresRepository by lazy { PalmaresRepository(database.palmaresDao(), database.calibreHorsMasqueDao()) }
     val livresRepository by lazy { LivresRepository(database.livresDao(), palmaresRepository, database.passagesDao()) }
+    val passagesRepository by lazy { PassagesRepository(database.passagesDao()) }
     val critiquesRepository by lazy { CritiquesRepository(database.critiquesDao()) }
     val recommendationsRepository by lazy { RecommendationsRepository(database.recommendationsDao()) }
     val searchRepository by lazy { SearchRepository(database.searchDao()) }
