@@ -52,7 +52,7 @@ def _export(con: sqlite3.Connection, docs: list[dict]) -> list[tuple]:
     con.commit()
     return con.execute(
         "SELECT episode_id, livre_id, debut_ms, fin_ms, origine FROM passages "
-        "ORDER BY episode_id, livre_id"
+        "ORDER BY episode_id, livre_id, debut_ms"
     ).fetchall()
 
 
@@ -94,13 +94,33 @@ def test_bornes_ecrites_en_flottant_sont_exportees_en_entiers():
     assert isinstance(rows[0][2], int)
 
 
-def test_cle_naturelle_episode_livre_un_seul_passage_par_livre_et_episode():
-    """Pas d'_id exporté : la clé est (episode_id, livre_id)."""
+def test_deux_passages_d_un_meme_livre_dans_une_emission_sont_exportes():
+    """Issue #217 : deux coups de cœur séparés dans le temps, deux Passages."""
     con = _make_db()
-    _export(con, [_passage(), _passage(_id="autre", debut_ms=1, fin_ms=2)])
+    rows = _export(
+        con,
+        [
+            _passage(debut_ms=900000, fin_ms=1000000),
+            _passage(_id="autre", debut_ms=100000, fin_ms=200000),
+        ],
+    )
+    assert rows == [
+        ("ep1", "l1", 100000, 200000, "auto"),
+        ("ep1", "l1", 900000, 1000000, "auto"),
+    ]
     columns = [row[1] for row in con.execute("PRAGMA table_info(passages)")]
-    assert "id" not in columns
-    assert con.execute("SELECT COUNT(*) FROM passages").fetchone()[0] == 1
+    assert "id" not in columns  # pas d'_id Mongo : il n'est pas stable
+
+
+def test_deux_passages_au_meme_debut_n_en_font_qu_un_avec_un_warning(caplog):
+    """Même (épisode, livre, début) : le doublon est écarté, l'export continue."""
+    con = _make_db()
+    with caplog.at_level("WARNING"):
+        rows = _export(
+            con, [_passage(), _passage(_id="doublon", fin_ms=999999, origine="manuel")]
+        )
+    assert rows == [("ep1", "l1", 267480, 934740, "auto")]
+    assert "doublon" in caplog.text.lower()
 
 
 def test_passages_entrent_dans_le_content_hash():

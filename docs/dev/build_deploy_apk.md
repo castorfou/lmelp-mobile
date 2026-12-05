@@ -122,6 +122,62 @@ getent hosts Android_XXXXXXXX.local
 
 `deploy.sh` fonctionne de la même façon en Wi-Fi.
 
+Avec l'adb du SDK Android (`/home/vscode/android-sdk/platform-tools/adb`), `adb mdns services` annonce bien le téléphone et son port du moment. Quand le téléphone apparaît deux fois dans `adb devices` (transport mDNS et adresse IP), `adb install` répond `more than one device/emulator` : viser `adb -s IP:PORT`.
+
+#### Le Wi-Fi marche quelques secondes, puis plus rien (lien direct TDLS)
+
+Cas vécu le 5 décembre 2026, pendant l'issue #217. Le téléphone est annoncé en mDNS, `adb connect` réussit parfois, puis la liaison se fige.
+
+**Symptômes**
+
+- `adb install` se fige, et même `adb shell echo ok` n'obtient plus de réponse.
+- Le TCP expire vers le port du téléphone, y compris vers des ports fermés (on attendrait un refus). Le `ping` perd 100 % des paquets, et l'ARP du téléphone répond plusieurs secondes en retard.
+- Une reconnexion du Wi-Fi **du laptop** (ou un redémarrage du laptop) ouvre une fenêtre de quelques secondes à une minute où tout passe. Redémarrer le téléphone, relancer le débogage sans fil ou couper le VPN du téléphone n'y change rien.
+- Le laptop atteint la box, le téléphone atteint la box, mais le laptop n'atteint pas le téléphone. Le port du débogage sans fil change à chaque reconnexion : c'est normal, ce n'est pas la panne.
+
+**Cause**
+
+Le laptop et le téléphone établissent un **lien Wi-Fi direct TDLS** (802.11z), qui contourne la box. Ce lien n'est utilisable que dans un sens : le laptop envoie par là, le téléphone ne répond pas. `iw dev wlp1s0 station dump` liste alors, en plus de la box, une station qui porte l'adresse MAC du téléphone, avec `TDLS peer: yes` et des compteurs déséquilibrés (726 paquets émis, 7 reçus lors du diagnostic). Le lien se recrée dès qu'un trafic notable circule, par exemple l'envoi d'un APK, d'où les fenêtres brèves juste après une nouvelle association.
+
+**Diagnostic**
+
+Le conteneur est en `--network=host` : il voit le vrai Wi-Fi du laptop. `.devcontainer/postCreateCommand.sh` y installe `iw`, `ping`, `arping`, `tcpdump` (à lancer avec `sudo`, `CAP_NET_RAW` est disponible), `traceroute`, `nc` et `ethtool`. `nmcli` ne fonctionne pas dans le conteneur, faute du D-Bus de NetworkManager.
+
+```bash
+iw dev wlp1s0 link                                  # borne (BSSID), bande, signal, débits
+iw dev wlp1s0 station dump | grep -E "^Station|TDLS|tx packets|rx packets"
+ping -c 30 -i 0.2 192.168.1.254                     # vers la box : sain = 0 % de perte, 2 à 5 ms
+ping -c 5 IP_DU_TELEPHONE
+sudo tcpdump -ni wlp1s0 host IP_DU_TELEPHONE        # des SYN partent, aucun SYN-ACK ne revient
+```
+
+**Correctif**
+
+À lancer dans un terminal **du laptop** : le conteneur n'a pas `CAP_NET_ADMIN`.
+
+```bash
+sudo wpa_cli -i wlp1s0 tdls_teardown ADRESSE_MAC_DU_TELEPHONE   # casse le lien existant
+sudo wpa_cli -i wlp1s0 set tdls_disabled 1                      # interdit d'en créer d'autres
+iw dev wlp1s0 station dump | grep -E "^Station|TDLS"            # seule la box doit rester, TDLS peer: no
+```
+
+Après cela, le téléphone répond au ping (5 paquets sur 5), `adb connect` aboutit, l'installation de l'APK (24 Mo) prend 10 secondes et un `adb push` de 9,8 Mo atteint 39 Mo/s.
+
+⚠️ `tdls_disabled` ne vaut que jusqu'au redémarrage de `wpa_supplicant` (redémarrage du laptop, ou parfois reconnexion du Wi-Fi). Rien de permanent n'est encore en place : si la panne revient, relancer les deux commandes. Une piste à vérifier pour le rendre durable : un script dans `/etc/NetworkManager/dispatcher.d/` qui lance `wpa_cli -i "$1" set tdls_disabled 1` quand l'interface passe à `up`.
+
+**Ce qui a été écarté**
+
+| Piste | Verdict |
+|---|---|
+| VPN du téléphone | coupé, aucun effet |
+| Économie d'énergie du téléphone | vidéo en cours pendant le test, aucun effet |
+| État du téléphone | redémarrage, aucun effet |
+| Débogage sans fil désactivé par Android | resté actif en permanence |
+| Signal ou portée du laptop | −44 dBm en 5 GHz, aucune perte radio |
+| Économie d'énergie Wi-Fi du laptop (`iw dev wlp1s0 get power_save`) | la couper (`sudo iw dev wlp1s0 set power_save off`) a ramené les pertes vers la box de 10 % à 0 %, mais n'a pas rétabli le téléphone |
+
+**Reste inexpliqué** : après le correctif, la latence vers la box garde un profil en dents de scie (de 2 ms à plus de 100 ms, moyenne d'environ 37 ms) alors qu'elle devrait rester sous 5 ms. Ce point n'a pas été étudié, et la cause du démarrage de la panne (environ une semaine avant ce diagnostic) reste inconnue : une mise à jour de `wpa_supplicant`, du firmware Wi-Fi ou du téléphone est possible (`/var/log/apt/history.log` du laptop).
+
 ## Tester avec une base complète
 
 L'app debug télécharge la base publiée, comme la release. Pour tester une base qui n'est pas encore publiée (modification du script d'export, nouvelle donnée), il faut la générer localement puis la pousser sur le téléphone.
@@ -153,6 +209,19 @@ docker exec lmelp-export export-and-push
 ```
 
 La commande vise `com.lmelp.mobile.debug` (variable `APP_PACKAGE` du conteneur) : elle remplace la base avec `adb shell run-as`, qui n'est autorisé que sur une app debuggable. La version release n'est pas concernée.
+
+Sans le conteneur `lmelp-export`, on peut pousser à la main la base générée plus haut (vérifié le 5 décembre 2026, en Wi-Fi comme en USB). L'app doit avoir été lancée une fois, pour que Room crée `databases/` :
+
+```bash
+A="adb -s IP:PORT"        # ou simplement adb en USB
+$A shell am force-stop com.lmelp.mobile.debug
+$A push /tmp/lmelp_complete.db /data/local/tmp/lmelp.db
+$A shell "run-as com.lmelp.mobile.debug sh -c 'rm -f databases/lmelp.db-shm databases/lmelp.db-wal && cp /data/local/tmp/lmelp.db databases/lmelp.db'"
+$A shell "rm -f /data/local/tmp/lmelp.db"
+$A shell am start -n com.lmelp.mobile.debug/com.lmelp.mobile.MainActivity
+```
+
+⚠️ **`adb shell` perd les guillemets internes** : `adb shell run-as pkg sh -c 'rm -f a && cp b c'` exécute `sh -c rm`, qui échoue avec `rm: Needs 1 argument` et ne copie rien, **sans que la commande sorte en erreur**. Toute la commande distante doit tenir dans une seule chaîne entre guillemets, comme ci-dessus. Vérifier la taille après coup : `adb shell "run-as com.lmelp.mobile.debug ls -l databases/"` doit montrer la taille de la base complète (environ 9,8 Mo), pas celle de la mini-DB (225 Ko). Les fichiers `-shm` et `-wal` sont supprimés avant la copie, sinon Room rejoue un journal de l'ancienne base (même bug WAL que l'issue #101). Le nom de classe doit être complet pour `am start` (voir plus haut).
 
 L'image `ghcr.io/castorfou/lmelp-mobile-export` est construite par `.github/workflows/build-export-image.yml`. Sur `main`, le workflow appelle ensuite l'API Watchtower du NAS, qui redémarre `lmelp-export` sur la nouvelle image (secret `WATCHTOWER_TOKEN`). Le service est défini dans le dépôt [castorfou/docker-lmelp](https://github.com/castorfou/docker-lmelp).
 

@@ -36,7 +36,7 @@ Numéro de structure de la base de données embarquée. Un export n'est compatib
 _Avoid_ : version de la base, user_version
 
 **Passage** :
-Portion de l'audio intégral d'une émission où les critiques parlent d'un livre, bornée en millisecondes. Au plus un par livre et par émission. Découpé par back-office-lmelp, servi par lmelp-streaming derrière la clé d'écoute (contrat #195).
+Portion de l'audio intégral d'une émission où les critiques parlent d'un livre, bornée en millisecondes. Un livre peut avoir plusieurs Passages dans une même émission (deux coups de cœur séparés dans le temps) ; ils se distinguent par leur début. Découpé par back-office-lmelp, servi par lmelp-streaming derrière la clé d'écoute (contrat #195).
 _Avoid_ : extrait, segment (un Segment est une unité de la transcription, côté back-office)
 
 **Passage vérifié** :
@@ -52,15 +52,15 @@ Barre fixée en bas d'écran qui joue un Passage (recul de 10 s, lecture/pause, 
 _Avoid_ : player, mini-lecteur
 
 **Rond ▶** :
-Bouton rond devant un livre ou une émission dont le Passage est écoutable, affiché seulement avec une clé d'écoute. Dans une liste de livres, il se trouve dans une zone d'action à droite de la carte et vaut pour tous les Passages du livre (doré s'ils sont tous vérifiés). Il suit le Lecteur de Passages : ▶ si son Passage n'est pas en cours de lecture, ⏸ pendant la lecture, spinner pendant le chargement. Un tap lance le Passage depuis le début, ou met en pause et reprend s'il est déjà dans le lecteur. Doré si le Passage est vérifié.
+Bouton rond devant un livre ou une émission dont le Passage est écoutable, affiché seulement avec une clé d'écoute. Dans une liste de livres, il se trouve dans une zone d'action à droite de la carte et vaut pour tous les Passages du livre (doré s'ils sont tous vérifiés). Il suit le Lecteur de Passages : ▶ si son Passage n'est pas en cours de lecture, ⏸ pendant la lecture, spinner pendant le chargement. Un tap lance le Passage depuis le début, ou met en pause et reprend s'il est déjà dans le lecteur. Doré si le Passage est vérifié. Sur la fiche émission, un livre a une ligne et un rond, qui lance son premier Passage de l'émission ; sur la fiche livre, une émission a un rond (doré si tous ses Passages du livre sont vérifiés) et une ligne de bornes par Passage.
 _Avoid_ : bouton play, bouton écouter
 
 **Passages d'un livre** :
-Tous les Passages d'un même livre, un par émission où il a été présenté. Le rond ▶ d'un livre dans une liste (Palmarès, OnKindle, Recommandations, Auteur) les lit à la suite, du plus long au plus court, à égalité du plus récent au plus ancien. Doré seulement si tous sont vérifiés.
+Tous les Passages d'un même livre, dans toutes les émissions où il a été présenté (un ou plusieurs par émission). Le rond ▶ d'un livre dans une liste (Palmarès, OnKindle, Recommandations, Auteur) les lit à la suite, du plus long au plus court, à égalité du plus récent au plus ancien. Doré seulement si tous sont vérifiés.
 _Avoid_ : playlist
 
 **Passage suivant** :
-Passage proposé (jamais enchaîné automatiquement) à la fin du Passage écouté. Depuis la fiche émission, c'est celui du livre suivant dans la même émission. Depuis le rond ▶ d'un livre dans une liste, c'est un autre Passage du même livre (voir Passages d'un livre). Aucun depuis la fiche livre.
+Passage proposé (jamais enchaîné automatiquement, sauf depuis la fiche livre) à la fin du Passage écouté. Depuis la fiche émission, c'est le suivant dans l'ordre chronologique de l'émission, tous livres confondus (y compris un second Passage du même livre). Depuis le rond ▶ d'un livre dans une liste, c'est un autre Passage du même livre (voir Passages d'un livre). Depuis le rond d'une émission sur la fiche livre, les Passages du livre dans cette émission s'enchaînent sans pause, dans l'ordre chronologique, comme s'il n'y en avait qu'un ; chacun reste un Passage distinct pour le lecteur (position, recul, signalement).
 _Avoid_ : prochain extrait, piste suivante
 
 **Signalement** :

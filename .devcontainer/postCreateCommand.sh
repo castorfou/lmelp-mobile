@@ -356,6 +356,12 @@ setup_android_dev() {
     sudo apt-get install -y -qq openjdk-17-jdk
     export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 
+    # Outils de diagnostic réseau pour adb en Wi-Fi : le conteneur est en --network=host, ils
+    # voient donc le vrai Wi-Fi du laptop (`iw dev wlp1s0 link`, `sudo tcpdump -ni wlp1s0 ...`).
+    # nmcli est inutile ici : il lui faut le D-Bus de NetworkManager, absent du conteneur.
+    echo "Installation des outils de diagnostic réseau..."
+    sudo apt-get install -y -qq iputils-ping iputils-arping iw tcpdump traceroute netcat-openbsd ethtool
+
     # Android SDK command-line tools
     ANDROID_HOME=/home/vscode/android-sdk
     CMDLINE_TOOLS_VERSION="11076708"

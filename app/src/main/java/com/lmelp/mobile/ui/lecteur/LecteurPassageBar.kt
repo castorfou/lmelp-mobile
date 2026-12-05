@@ -51,7 +51,8 @@ fun formatPositionPassage(positionMs: Long, dureeMs: Long): String {
 
 /**
  * « Suivant : <titre> » à la fin du Passage, s'il y a un Passage suivant dans l'émission
- * (issue #200). Null sinon : pas de bouton. Pas d'enchaînement automatique.
+ * (issue #200). Null sinon : pas de bouton. Pas d'enchaînement automatique, sauf entre les Passages
+ * d'un livre dans une émission lancés depuis la fiche livre (issue #217), où le suivant démarre seul.
  */
 fun libelleSuivant(state: LecteurUiState): String? {
     if (state.etat != EtatLecture.Termine) return null

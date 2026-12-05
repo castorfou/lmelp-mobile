@@ -44,7 +44,9 @@ MONGO_DB = "masque_et_la_plume"
 # v9 : ajout cover (vignette JPEG) dans calibre_hors_masque et onkindle (issue #145)
 # v10 : ajout passages et episodes.audio_rel_filename (issue #197)
 # v11 : ajout passages.verifie (issue #211)
-ROOM_VERSION = 11
+# v12 : clé de passages (episode_id, livre_id, debut_ms) : plusieurs Passages d'un
+#       même livre dans une émission (issue #217)
+ROOM_VERSION = 12
 
 _LMELP_DATABASE_KT = (
     Path(__file__).parent.parent
@@ -237,7 +239,7 @@ CREATE TABLE IF NOT EXISTS passages (
     fin_ms     INTEGER NOT NULL,
     origine    TEXT,
     verifie    INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (episode_id, livre_id),
+    PRIMARY KEY (episode_id, livre_id, debut_ms),
     FOREIGN KEY (episode_id) REFERENCES episodes(id),
     FOREIGN KEY (livre_id)   REFERENCES livres(id)
 );
@@ -484,8 +486,10 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
 
     Seuls les Passages rattachés à un livre et non supprimés sont exportés (un
     Passage sans livre attend une validation dans le back-office). Clé naturelle
-    (episode_id, livre_id) : l'_id MongoDB n'est pas stable, le back-office
-    recalcule les Passages d'un épisode à chaque écriture. Les orphelins et les
+    (episode_id, livre_id, debut_ms) : l'_id MongoDB n'est pas stable, le back-office
+    recalcule les Passages d'un épisode à chaque écriture, et un livre peut avoir
+    plusieurs Passages dans une émission (issue #217). Un doublon exact de la clé
+    est écarté avec un WARNING, le premier gagne. Les orphelins et les
     bornes manquantes ou inversées sont ignorés avec un WARNING, comme les avis
     (issue #127) : un document incohérent ne bloque pas l'export. Contrat : #195.
 
@@ -505,6 +509,7 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
     valid_livre_ids = {row[0] for row in cur.execute("SELECT id FROM livres")}
 
     rows = []
+    vus: set[tuple[str, str, int]] = set()
     skipped = 0
     for p in mongo_db.passages.find({}):
         if p.get("supprime") or not p.get("livre_oid"):
@@ -516,7 +521,10 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
             raison = "orphelin"
         elif debut_ms is None or fin_ms is None or fin_ms <= debut_ms:
             raison = f"bornes invalides ({debut_ms!r}, {fin_ms!r})"
+        elif (episode_id, livre_id, int(debut_ms)) in vus:
+            raison = f"doublon de clé (début {int(debut_ms)})"
         else:
+            vus.add((episode_id, livre_id, int(debut_ms)))
             verifie = 1 if p.get("fige") or episode_id in episodes_valides else 0
             rows.append(
                 (
@@ -535,7 +543,7 @@ def export_passages(mongo_db: Any, cur: sqlite3.Cursor) -> None:
         )
         skipped += 1
 
-    cur.executemany("INSERT OR REPLACE INTO passages VALUES (?,?,?,?,?,?)", rows)
+    cur.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?)", rows)
     if skipped:
         logger.warning(f"  → {skipped} passages ignorés")
     logger.info(f"  → {len(rows)} passages")

@@ -16,7 +16,8 @@ class PassagesRepository(private val passagesDao: PassagesDao) {
 
     /**
      * Les Passages écoutables de chaque livre de [livreIds], dans l'ordre où le rond les lit :
-     * du plus long au plus court, à durée égale du plus récent au plus ancien. Un livre sans
+     * du plus long au plus court, à durée égale du plus récent au plus ancien, puis par début (deux
+     * Passages d'un livre dans une même émission, issue #217). Un livre sans
      * Passage écoutable (aucun, ou audio absent de l'export) n'a pas d'entrée.
      */
     suspend fun passagesParLivre(livreIds: Collection<String>): Map<String, List<PassageEcoute>> =
@@ -33,7 +34,7 @@ class PassagesRepository(private val passagesDao: PassagesDao) {
             .groupBy({ it.first.livreId }, { it })
             .mapValues { (_, passages) ->
                 passages
-                    .sortedWith(compareByDescending<Pair<PassageEcoute, String>> { it.first.dureeMs }.thenByDescending { it.second })
+                    .sortedWith(compareByDescending<Pair<PassageEcoute, String>> { it.first.dureeMs }.thenByDescending { it.second }.thenBy { it.first.debutMs })
                     .map { it.first }
             }
 }

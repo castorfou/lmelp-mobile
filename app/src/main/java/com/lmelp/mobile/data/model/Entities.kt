@@ -166,12 +166,12 @@ data class EmissionLivreEntity(
 
 /**
  * Passage : portion de l'audio d'un épisode où les critiques parlent d'un livre
- * (issue #197, contrat #195). Au plus un par livre et par épisode ; bornes en ms
+ * (issue #197, contrat #195). Un livre peut en avoir plusieurs dans un épisode (issue #217) ; bornes en ms
  * dans l'audio intégral de l'épisode.
  */
 @Entity(
     tableName = "passages",
-    primaryKeys = ["episode_id", "livre_id"],
+    primaryKeys = ["episode_id", "livre_id", "debut_ms"],
     foreignKeys = [
         ForeignKey(entity = EpisodeEntity::class, parentColumns = ["id"], childColumns = ["episode_id"]),
         ForeignKey(entity = LivreEntity::class, parentColumns = ["id"], childColumns = ["livre_id"])

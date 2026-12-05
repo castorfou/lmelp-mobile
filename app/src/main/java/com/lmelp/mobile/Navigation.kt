@@ -30,7 +30,7 @@ import com.lmelp.mobile.viewmodel.CleEcouteViewModel
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.ui.lecteur.EcouteListe
-import com.lmelp.mobile.ui.lecteur.toucherRond
+import com.lmelp.mobile.ui.lecteur.toucherRondEmissionLivre
 import com.lmelp.mobile.ui.lecteur.toucherRondLivre
 
 object Routes {
@@ -65,17 +65,21 @@ fun LmelpNavHost(
     // Sans clé d'écoute, pas de rond ▶ sur les fiches (issue #199)
     val lecteurState by lecteurViewModel.uiState.collectAsStateWithLifecycle()
     val cleConfiguree = lecteurState.cleConfiguree
-    // Tap sur un rond : pause/reprise si c'est le Passage du lecteur, sinon lancement (issue #210).
-    // L'état est lu au moment du tap, pas à la composition.
-    fun toucherRondDuLecteur(passage: PassageEcoute, ecouter: (PassageEcoute) -> Unit) =
-        toucherRond(passage, lecteurViewModel.uiState.value, ecouter, lecteurViewModel::basculerLecture)
-    // Fiche livre : une seule émission, pas de Passage suivant (issue #200)
-    val onEcouterPassage: ((PassageEcoute) -> Unit)? =
-        if (cleConfiguree) { passage -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it) } } else null
-    // Fiche émission : ses Passages servent à proposer le suivant (issue #200)
-    val onEcouterPassageEmission: ((PassageEcoute, List<PassageEcoute>) -> Unit)? =
+    // Tap sur un rond (un livre dans une émission, un ou deux Passages, issue #217) : pause/reprise
+    // si un de ces Passages est dans le lecteur, sinon lancement (issue #210). L'état est lu au
+    // moment du tap, pas à la composition.
+    fun toucherRondDuLecteur(passages: List<PassageEcoute>, ecouter: (List<PassageEcoute>) -> Unit) =
+        toucherRondEmissionLivre(passages, lecteurViewModel.uiState.value, ecouter, lecteurViewModel::basculerLecture)
+    // Fiche livre : les Passages du livre dans l'émission s'enchaînent sans pause (issue #217)
+    val onEcouterPassage: ((List<PassageEcoute>) -> Unit)? =
+        if (cleConfiguree) { passages -> toucherRondDuLecteur(passages, lecteurViewModel::ecouterEmissionDuLivre) } else null
+    // Fiche émission : le rond lance le premier Passage du livre, les Passages de l'émission servent
+    // à proposer le suivant (issues #200 et #217)
+    val onEcouterPassageEmission: ((List<PassageEcoute>, List<PassageEcoute>) -> Unit)? =
         if (cleConfiguree) {
-            { passage, passagesEmission -> toucherRondDuLecteur(passage) { lecteurViewModel.ecouter(it, passagesEmission) } }
+            { passages, passagesEmission ->
+                toucherRondDuLecteur(passages) { lecteurViewModel.ecouter(it.first(), passagesEmission) }
+            }
         } else null
     // Ronds des listes (Palmarès, OnKindle, Recommandations, Auteur, issue #214) : tous les Passages
     // du livre à la suite. Reconstruit seulement quand le Passage ou l'état change, pas à chaque tick.

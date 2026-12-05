@@ -6,7 +6,8 @@ import java.net.URLEncoder
 /**
  * Passage à écouter (issue #199) : bornes dans l'audio intégral de l'épisode, chemin relatif
  * de cet audio sur lmelp-streaming, et de quoi l'afficher dans le lecteur.
- * `(episodeId, livreId)` identifie le Passage (clé naturelle, contrat #195).
+ * `(episodeId, livreId, debutMs)` identifie le Passage (clé naturelle, contrat #195 ; un livre peut
+ * avoir plusieurs Passages dans une émission, issue #217).
  */
 data class PassageEcoute(
     val episodeId: String,

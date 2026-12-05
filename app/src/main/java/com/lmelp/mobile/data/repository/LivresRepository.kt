@@ -17,7 +17,8 @@ class LivresRepository(
         val livre = livresDao.getLivreAvecCalibreById(livreId) ?: return null
         val rows = livresDao.getAvisAvecEmissionByLivre(livreId)
         val passagesParEmission = passagesDao?.getPassagesAvecEmissionByLivre(livreId).orEmpty()
-            .associate { it.emissionId to it.passage.toUi(it.audioRelFilename) }
+            .groupBy({ it.emissionId }, { it.passage.toUi(it.audioRelFilename) })
+            .mapValues { (_, passages) -> passages.sortedBy { it.debutMs } }
 
         val noteMoyenne = rows.mapNotNull { it.avis.note }
             .takeIf { it.isNotEmpty() }
@@ -32,7 +33,7 @@ class LivresRepository(
                 val first = groupRows.first()
                 AvisParEmissionUi(
                     emissionId = emissionId,
-                    passage = passagesParEmission[emissionId],
+                    passages = passagesParEmission[emissionId].orEmpty(),
                     emissionTitre = first.emissionTitre,
                     emissionDate = first.emissionDate,
                     avis = groupRows

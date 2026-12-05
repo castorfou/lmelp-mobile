@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Issue #200 : Passage suivant = même émission, `debut_ms` croissant. */
+/** Issues #200 et #217 : Passage suivant = même émission, `debut_ms` croissant, tous livres confondus. */
 class PassageSuivantTest {
 
     private fun passage(livreId: String, debutMs: Long, episodeId: String = "ep1") = PassageEcoute(
@@ -43,5 +43,24 @@ class PassageSuivantTest {
     fun `un Passage d'un autre episode n'est jamais propose`() {
         val autre = passage("x", 500_000, episodeId = "ep2")
         assertNull(passageSuivant(listOf(a, autre), a))
+    }
+
+    @Test
+    fun `un livre a deux Passages dans l'emission, le second est propose apres le livre intercale (25-03-2012)`() {
+        val electrochocs1 = passage("electrochocs", 100_000)
+        val condottiere = passage("condottiere", 900_000)
+        val electrochocs2 = passage("electrochocs", 1_700_000)
+        val emission = listOf(electrochocs2, electrochocs1, condottiere)
+
+        assertEquals(condottiere, passageSuivant(emission, electrochocs1))
+        assertEquals(electrochocs2, passageSuivant(emission, condottiere))
+        assertNull(passageSuivant(emission, electrochocs2))
+    }
+
+    @Test
+    fun `deux Passages contigus du meme livre s'enchainent dans l'ordre chronologique`() {
+        val premier = passage("electrochocs", 100_000)
+        val second = passage("electrochocs", 400_000)
+        assertEquals(second, passageSuivant(listOf(second, premier), premier))
     }
 }

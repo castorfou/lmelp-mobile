@@ -484,4 +484,101 @@ class LecteurPassageViewModelTest {
 
         assertNull(vm.uiState.value.suivant)
     }
+
+    // --- Issue #217 : deux Passages d'un livre dans une émission, enchaînés depuis la fiche livre ---
+
+    private val electrochocs1 = passage.copy(debutMs = 100_000, finMs = 160_000)
+    private val electrochocs2 = passage.copy(debutMs = 900_000, finMs = 990_000)
+
+    @Test
+    fun `depuis la fiche livre, le second Passage de l'emission demarre a la fin du premier`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterEmissionDuLivre(listOf(electrochocs2, electrochocs1))
+        assertEquals(electrochocs1, vm.uiState.value.passage)
+        assertEquals(electrochocs2, vm.uiState.value.suivant)
+        lecteur.emettre(EvenementLecteur.EnLecture)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertEquals(2, lecteur.lectures.size)
+        val (requete, position) = lecteur.lectures.last()
+        assertEquals(900_000L to 990_000L, requete.debutMs to requete.finMs)
+        assertEquals(0L, position)
+        assertEquals(electrochocs2, vm.uiState.value.passage)
+        assertEquals(0L, vm.uiState.value.positionMs)
+        assertEquals(EtatLecture.Chargement, vm.uiState.value.etat)
+        assertNull(vm.uiState.value.suivant)
+        vm.fermer()
+    }
+
+    @Test
+    fun `apres le dernier Passage de l'emission, la lecture se termine`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterEmissionDuLivre(listOf(electrochocs1, electrochocs2))
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertEquals(2, lecteur.lectures.size)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+        assertEquals(electrochocs2, vm.uiState.value.passage)
+    }
+
+    @Test
+    fun `avancer au-dela de la fin du premier Passage passe au second sans le terminer deux fois`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterEmissionDuLivre(listOf(electrochocs1, electrochocs2))
+        lecteur.emettre(EvenementLecteur.EnLecture)
+        lecteur.positionMs = electrochocs1.dureeMs - 3_000
+
+        vm.avancer()
+
+        assertEquals(electrochocs2, vm.uiState.value.passage)
+        assertEquals(2, lecteur.lectures.size)
+        assertTrue(lecteur.sauts.isEmpty())
+        vm.fermer()
+    }
+
+    @Test
+    fun `un seul Passage dans l'emission, ou une liste vide, rien a enchainer`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterEmissionDuLivre(emptyList())
+        assertTrue(lecteur.lectures.isEmpty())
+
+        vm.ecouterEmissionDuLivre(listOf(electrochocs1))
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertEquals(1, lecteur.lectures.size)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `depuis la fiche emission, le Passage suivant reste propose et n'est pas enchaine`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouter(electrochocs1, listOf(electrochocs1, electrochocs2))
+        assertEquals(electrochocs2, vm.uiState.value.suivant)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertEquals(1, lecteur.lectures.size)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+    }
+
+    @Test
+    fun `un Passage lance ensuite depuis une autre fiche n'est pas enchaine`() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.ecouterEmissionDuLivre(listOf(electrochocs1, electrochocs2))
+        vm.ecouter(passage)
+
+        lecteur.emettre(EvenementLecteur.Termine)
+
+        assertEquals(2, lecteur.lectures.size)
+        assertEquals(EtatLecture.Termine, vm.uiState.value.etat)
+    }
 }

@@ -146,7 +146,7 @@ CREATE TABLE passages (
     fin_ms      INTEGER NOT NULL,       -- Fin, en ms
     origine     TEXT,                   -- 'auto' | 'corrige'
     verifie     INTEGER NOT NULL DEFAULT 0, -- 1 = Passage vérifié (schéma 11, issue #211)
-    PRIMARY KEY (episode_id, livre_id),
+    PRIMARY KEY (episode_id, livre_id, debut_ms),
     FOREIGN KEY (episode_id) REFERENCES episodes(id),
     FOREIGN KEY (livre_id) REFERENCES livres(id)
 );
@@ -154,7 +154,7 @@ CREATE INDEX index_passages_livre_id ON passages(livre_id);
 ```
 
 - Seuls les Passages **avec `livre_oid` et non supprimés** sont exportés : un Passage sans livre attend une validation dans le back-office.
-- Clé naturelle `(episode_id, livre_id)`, au plus un Passage par livre et par émission. L'`_id` MongoDB n'est pas exporté : le back-office recalcule les Passages d'un épisode à chaque écriture.
+- Clé naturelle `(episode_id, livre_id, debut_ms)` (schéma 12, issue #217) : un livre peut avoir plusieurs Passages dans une émission (deux coups de cœur séparés). Un doublon exact de la clé est écarté avec un `WARNING`. L'`_id` MongoDB n'est pas exporté : le back-office recalcule les Passages d'un épisode à chaque écriture.
 - Passages orphelins (épisode ou livre absent de l'export) : exclus avec un `WARNING`, comme les avis.
 - Une correction de Passage dans le back-office n'atteint l'appli qu'au prochain export publié. La table entre dans `content_hash`.
 - `verifie` (issue #211) : 1 si le Passage est figé (`passages.fige`) ou si son épisode a `passages_valides_le` non nul. Même règle que back-office-lmelp ([#446](https://github.com/castorfou/back-office-lmelp/issues/446)), qui ne la stocke pas : l'export la recalcule.

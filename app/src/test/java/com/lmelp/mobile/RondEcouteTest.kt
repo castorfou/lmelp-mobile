@@ -10,7 +10,6 @@ import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.EtatRondEcoute
 import com.lmelp.mobile.ui.lecteur.BLEU_PASSAGE_VERIFIE
 import com.lmelp.mobile.ui.lecteur.OR_PASSAGE_VERIFIE
-import com.lmelp.mobile.ui.lecteur.affichageRondPassage
 import com.lmelp.mobile.ui.lecteur.etatRondEcoute
 import com.lmelp.mobile.ui.lecteur.styleRondEcoute
 import com.lmelp.mobile.viewmodel.EtatLecture
@@ -133,17 +132,5 @@ class RondEcouteTest {
             "Chargement du Passage — Passage vérifié",
             style(AffichageRond.Chargement, verifie = true).description
         )
-    }
-
-    // Fiches livre et émission : rond d'un Passage éventuel
-
-    @Test
-    fun `pas de Passage, rond a l'arret`() {
-        assertEquals(AffichageRond.Ecouter, affichageRondPassage(null, LecteurUiState(passage = passage, etat = EtatLecture.Lecture)))
-    }
-
-    @Test
-    fun `Passage du lecteur en lecture, rond en pause`() {
-        assertEquals(AffichageRond.Pause, affichageRondPassage(passage, LecteurUiState(passage = passage, etat = EtatLecture.Lecture)))
     }
 }
