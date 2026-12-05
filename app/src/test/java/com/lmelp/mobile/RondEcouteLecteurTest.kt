@@ -5,7 +5,7 @@ import com.lmelp.mobile.data.ecoute.EvenementLecteur
 import com.lmelp.mobile.data.ecoute.LecteurAudio
 import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.RequetePassage
-import com.lmelp.mobile.ui.lecteur.toucherRond
+import com.lmelp.mobile.ui.lecteur.toucherRondEmissionLivre
 import com.lmelp.mobile.viewmodel.EtatLecture
 import com.lmelp.mobile.viewmodel.LecteurPassageViewModel
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,9 @@ class RondEcouteLecteurTest {
     )
 
     private fun LecteurPassageViewModel.toucher(p: PassageEcoute) =
-        toucherRond(p, uiState.value, ecouter = { ecouter(it) }, basculerLecture = ::basculerLecture)
+        toucherRondEmissionLivre(
+            listOf(p), uiState.value, ecouter = { ecouter(it.first()) }, basculerLecture = ::basculerLecture
+        )
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)

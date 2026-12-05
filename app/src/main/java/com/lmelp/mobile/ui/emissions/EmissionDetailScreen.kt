@@ -44,7 +44,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageEcoute
 import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
-import com.lmelp.mobile.ui.lecteur.affichageRondPassage
+import com.lmelp.mobile.ui.lecteur.etatRondEmissionLivre
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import com.lmelp.mobile.viewmodel.EmissionsViewModel
 
@@ -96,8 +96,11 @@ fun EmissionDetailScreen(
     repository: EmissionsRepository,
     onLivreClick: (String) -> Unit,
     onBack: () -> Unit,
-    /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
-    onEcouterPassage: ((PassageEcoute, List<PassageEcoute>) -> Unit)? = null,
+    /**
+     * Null sans clé d'écoute : pas de rond ▶ (issue #199). Reçoit les Passages du livre dans
+     * l'émission et tous ceux de l'émission, pour proposer le suivant (issues #200 et #217).
+     */
+    onEcouterPassage: ((List<PassageEcoute>, List<PassageEcoute>) -> Unit)? = null,
     /** État du Lecteur de Passages : le rond du Passage en cours affiche ⏸ (issue #210). */
     lecteur: LecteurUiState = LecteurUiState()
 ) {
@@ -144,23 +147,24 @@ fun EmissionDetailScreen(
 fun EmissionDetailContent(
     emission: EmissionDetailUi,
     onLivreClick: (String) -> Unit,
-    onEcouterPassage: ((PassageEcoute, List<PassageEcoute>) -> Unit)? = null,
+    onEcouterPassage: ((List<PassageEcoute>, List<PassageEcoute>) -> Unit)? = null,
     lecteur: LecteurUiState = LecteurUiState(),
     modifier: Modifier = Modifier
 ) {
-    fun passageDe(livre: LivreUi): PassageEcoute? =
-        livre.passage?.let { passageEcoute(it, livre.titre, emission.titre) }
+    // Un livre a un ou deux Passages dans l'émission (issue #217), du plus tôt au plus tard
+    fun passagesDe(livre: LivreUi): List<PassageEcoute> =
+        livre.passages.mapNotNull { passageEcoute(it, livre.titre, emission.titre) }.sortedBy { it.debutMs }
 
     // Tous les Passages écoutables de l'émission : le lecteur en tire le suivant (issue #200)
-    val passagesEmission = emission.livres.mapNotNull(::passageDe)
+    val passagesEmission = emission.livres.flatMap(::passagesDe)
 
     fun ecouter(livre: LivreUi): (() -> Unit)? {
         val lancer = onEcouterPassage ?: return null
-        val passage = passageDe(livre) ?: return null
-        return { lancer(passage, passagesEmission) }
+        val passages = passagesDe(livre).takeIf { it.isNotEmpty() } ?: return null
+        return { lancer(passages, passagesEmission) }
     }
 
-    fun affichageRond(livre: LivreUi): AffichageRond = affichageRondPassage(passageDe(livre), lecteur)
+    fun etatRond(livre: LivreUi) = etatRondEmissionLivre(passagesDe(livre), lecteur)
 
     Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(text = formatDateLong(emission.date), style = MaterialTheme.typography.bodyMedium)
@@ -194,7 +198,7 @@ fun EmissionDetailContent(
                 Text("Au programme", style = MaterialTheme.typography.titleMedium)
             }
             livresProgramme.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = affichageRond(livre))
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = etatRond(livre).affichage, rondVerifie = etatRond(livre).verifie)
             }
         }
         if (livresCoupDeCoeur.isNotEmpty()) {
@@ -209,14 +213,14 @@ fun EmissionDetailContent(
                 Text("Coups de cœur", style = MaterialTheme.typography.titleMedium)
             }
             livresCoupDeCoeur.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = affichageRond(livre))
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = etatRond(livre).affichage, rondVerifie = etatRond(livre).verifie)
             }
         }
         if (autresLivres.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             Text("Livres discutés", style = MaterialTheme.typography.titleMedium)
             autresLivres.forEach { livre ->
-                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = affichageRond(livre))
+                LivreCard(livre = livre, onClick = { onLivreClick(livre.id) }, onEcouter = ecouter(livre), affichageRond = etatRond(livre).affichage, rondVerifie = etatRond(livre).verifie)
             }
         }
     }
@@ -227,7 +231,9 @@ fun LivreCard(
     livre: LivreUi,
     onClick: () -> Unit,
     onEcouter: (() -> Unit)? = null,
-    affichageRond: AffichageRond = AffichageRond.Ecouter
+    affichageRond: AffichageRond = AffichageRond.Ecouter,
+    /** Rond doré : tous les Passages du livre dans l'émission sont vérifiés (issues #211, #217). */
+    rondVerifie: Boolean = false
 ) {
     BookListCard(
         urlCover = livre.urlCover,
@@ -239,7 +245,7 @@ fun LivreCard(
             BoutonEcouterPassage(
                 onClick = it,
                 modifier = Modifier.align(Alignment.CenterVertically),
-                verifie = livre.passage?.verifie == true,
+                verifie = rondVerifie,
                 affichage = affichageRond
             )
         }
@@ -258,7 +264,7 @@ fun LivreCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            livre.passage?.let { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
+            livre.passages.forEach { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
         }
         Column(horizontalAlignment = Alignment.End) {
             livre.noteMoyenne?.let { NoteBadge(note = it) }

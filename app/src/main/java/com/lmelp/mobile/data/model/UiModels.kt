@@ -33,7 +33,8 @@ data class LivreUi(
     val calibreInLibrary: Boolean = false,
     val calibreLu: Boolean = false,
     val calibreRating: Double? = null,
-    val passage: PassageUi? = null
+    /** Passages du livre dans l'émission, du plus tôt au plus tard (un ou deux, issue #217). */
+    val passages: List<PassageUi> = emptyList()
 )
 
 /** Passage écoutable d'un livre dans une émission (issue #197). */
@@ -64,7 +65,8 @@ data class AvisParEmissionUi(
     val emissionTitre: String?,
     val emissionDate: String?,
     val avis: List<AvisUi>,
-    val passage: PassageUi? = null
+    /** Passages du livre dans cette émission, du plus tôt au plus tard (issue #217). */
+    val passages: List<PassageUi> = emptyList()
 )
 
 data class LivreDetailUi(

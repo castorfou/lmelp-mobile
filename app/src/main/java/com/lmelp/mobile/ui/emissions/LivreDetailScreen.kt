@@ -61,7 +61,7 @@ import com.lmelp.mobile.data.ecoute.PassageEcoute
 import com.lmelp.mobile.data.ecoute.passageEcoute
 import com.lmelp.mobile.ui.lecteur.AffichageRond
 import com.lmelp.mobile.ui.lecteur.BoutonEcouterPassage
-import com.lmelp.mobile.ui.lecteur.affichageRondPassage
+import com.lmelp.mobile.ui.lecteur.etatRondEmissionLivre
 import com.lmelp.mobile.viewmodel.LecteurUiState
 import com.lmelp.mobile.viewmodel.LivreDetailViewModel
 
@@ -74,8 +74,11 @@ fun LivreDetailScreen(
     onEmissionClick: (String) -> Unit = {},
     onAuteurClick: (String) -> Unit = {},
     onCritiqueClick: (String) -> Unit = {},
-    /** Null sans clé d'écoute : pas de rond ▶ (issue #199). */
-    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
+    /**
+     * Null sans clé d'écoute : pas de rond ▶ (issue #199). Reçoit les Passages du livre dans une
+     * émission, un ou deux (issue #217), lus à la suite.
+     */
+    onEcouterPassage: ((List<PassageEcoute>) -> Unit)? = null,
     /** État du Lecteur de Passages : le rond du Passage en cours affiche ⏸ (issue #210). */
     lecteur: LecteurUiState = LecteurUiState()
 ) {
@@ -119,7 +122,7 @@ fun LivreDetailContent(
     onEmissionClick: (String) -> Unit,
     onAuteurClick: (String) -> Unit = {},
     onCritiqueClick: (String) -> Unit = {},
-    onEcouterPassage: ((PassageEcoute) -> Unit)? = null,
+    onEcouterPassage: ((List<PassageEcoute>) -> Unit)? = null,
     lecteur: LecteurUiState = LecteurUiState(),
     modifier: Modifier = Modifier
 ) {
@@ -243,16 +246,21 @@ fun LivreDetailContent(
         }
         livre.avisParEmission.forEach { groupe ->
             item(key = "header_${groupe.emissionId}") {
-                val passage = groupe.passage?.let {
-                    passageEcoute(it, livre.titre, groupe.emissionTitre ?: groupe.emissionDate ?: "Émission")
-                }
+                // Un rond par émission, même avec deux Passages du livre (issue #217)
+                val passages = groupe.passages
+                    .mapNotNull {
+                        passageEcoute(it, livre.titre, groupe.emissionTitre ?: groupe.emissionDate ?: "Émission")
+                    }
+                    .sortedBy { it.debutMs }
+                val etatRond = etatRondEmissionLivre(passages, lecteur)
                 EmissionGroupHeader(
                     groupe = groupe,
                     onClick = { onEmissionClick(groupe.emissionId) },
-                    onEcouter = if (onEcouterPassage != null && passage != null) {
-                        { onEcouterPassage(passage) }
+                    onEcouter = if (onEcouterPassage != null && passages.isNotEmpty()) {
+                        { onEcouterPassage(passages) }
                     } else null,
-                    affichageRond = affichageRondPassage(passage, lecteur)
+                    affichageRond = etatRond.affichage,
+                    rondVerifie = etatRond.verifie
                 )
             }
             items(groupe.avis, key = { it.id }) { avis ->
@@ -267,7 +275,9 @@ fun EmissionGroupHeader(
     groupe: AvisParEmissionUi,
     onClick: () -> Unit,
     onEcouter: (() -> Unit)? = null,
-    affichageRond: AffichageRond = AffichageRond.Ecouter
+    affichageRond: AffichageRond = AffichageRond.Ecouter,
+    /** Rond doré : tous les Passages du livre dans l'émission sont vérifiés (issues #211, #217). */
+    rondVerifie: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -277,7 +287,7 @@ fun EmissionGroupHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         onEcouter?.let {
-            BoutonEcouterPassage(onClick = it, verifie = groupe.passage?.verifie == true, affichage = affichageRond)
+            BoutonEcouterPassage(onClick = it, verifie = rondVerifie, affichage = affichageRond)
         }
         EmissionGroupHeaderTextes(groupe)
     }
@@ -299,7 +309,7 @@ private fun EmissionGroupHeaderTextes(groupe: AvisParEmissionUi) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        groupe.passage?.let { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
+        groupe.passages.forEach { PassageIndicator(passage = it, modifier = Modifier.padding(top = 2.dp)) }
     }
 }
 

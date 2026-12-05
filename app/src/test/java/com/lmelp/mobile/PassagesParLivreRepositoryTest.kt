@@ -25,10 +25,11 @@ class PassagesParLivreRepositoryTest {
         dureeMs: Long,
         emissionDate: String,
         audio: String? = "2026/$episodeId.m4a",
-        verifie: Int = 0
+        verifie: Int = 0,
+        debutMs: Long = 1_000
     ) = PassageDeLivreRow(
         passage = PassageEntity(
-            episodeId = episodeId, livreId = livreId, debutMs = 1_000, finMs = 1_000 + dureeMs,
+            episodeId = episodeId, livreId = livreId, debutMs = debutMs, finMs = debutMs + dureeMs,
             origine = "auto", verifie = verifie
         ),
         livreTitre = "Titre $livreId",
@@ -76,6 +77,17 @@ class PassagesParLivreRepositoryTest {
         )
 
         assertEquals(listOf("recent", "milieu", "ancien"), resultat.getValue("l1").map { it.episodeId })
+    }
+
+    @Test
+    fun `a duree et date egales, deux Passages d'une meme emission restent chronologiques (#217)`() = runTest {
+        val resultat = passagesParLivre(
+            row("l1", "ep", 60_000, "2012-03-25", debutMs = 900_000),
+            row("l1", "ep", 60_000, "2012-03-25", debutMs = 100_000),
+            ids = listOf("l1")
+        )
+
+        assertEquals(listOf(100_000L, 900_000L), resultat.getValue("l1").map { it.debutMs })
     }
 
     @Test

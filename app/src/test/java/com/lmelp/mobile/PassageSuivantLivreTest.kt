@@ -51,4 +51,15 @@ class PassageSuivantLivreTest {
         assertNull(passageSuivantDuLivre(livre, passage("ailleurs")))
         assertNull(passageSuivantDuLivre(emptyList(), long))
     }
+
+    @Test
+    fun `deux Passages du livre dans une meme emission sont deux elements distincts (#217)`() {
+        val premier = passage("ep1", debutMs = 100_000)
+        val second = passage("ep1", debutMs = 900_000)
+        val ailleurs = passage("ep2")
+        val liste = listOf(premier, second, ailleurs)
+
+        assertEquals(second, passageSuivantDuLivre(liste, premier))
+        assertEquals(ailleurs, passageSuivantDuLivre(liste, second))
+    }
 }

@@ -74,9 +74,15 @@ class LecteurPassageViewModel(
     private var reessai: Job? = null
     /**
      * Règle du Passage suivant, fixée par la façon dont l'écoute a été lancée : celui de
-     * l'émission (#200) ou celui du livre (#214). Un Passage seul n'en propose pas.
+     * l'émission (#200), celui du livre (#214) ou, depuis la fiche livre, celui du livre dans la
+     * même émission (#217). Un Passage seul n'en propose pas.
      */
     private var regleSuivant: (PassageEcoute) -> PassageEcoute? = { null }
+    /**
+     * Vrai quand l'écoute a été lancée depuis le rond d'une émission sur la fiche livre (#217) :
+     * le Passage suivant, du même livre dans la même émission, démarre sans pause.
+     */
+    private var enchainement = false
 
     init {
         lecteur.definirEcouteur(::onEvenement)
@@ -90,11 +96,26 @@ class LecteurPassageViewModel(
 
     /**
      * [passagesEmission] : les Passages écoutables de l'émission (fiche émission), pour proposer
-     * le suivant à la fin (issue #200). Vide depuis la fiche livre : pas de suivant.
+     * le suivant à la fin (issue #200). Vide : pas de suivant.
      */
     fun ecouter(passage: PassageEcoute, passagesEmission: List<PassageEcoute> = emptyList()) {
         regleSuivant = { passageSuivant(passagesEmission, it) }
+        enchainement = false
         jouer(passage)
+    }
+
+    /**
+     * Rond d'une émission sur la fiche livre (issue #217) : joue les [passages] du livre dans cette
+     * émission à la suite, dans l'ordre chronologique et sans pause, comme s'il n'y en avait qu'un.
+     * Chacun reste un Passage distinct pour le lecteur (position, recul, signalement). Liste
+     * vide : rien ne se passe.
+     */
+    fun ecouterEmissionDuLivre(passages: List<PassageEcoute>) {
+        val chronologique = passages.sortedBy { it.debutMs }
+        val premier = chronologique.firstOrNull() ?: return
+        regleSuivant = { passageSuivantDuLivre(chronologique, it) }
+        enchainement = true
+        jouer(premier)
     }
 
     /**
@@ -104,6 +125,7 @@ class LecteurPassageViewModel(
     fun ecouterLivre(passages: List<PassageEcoute>) {
         val premier = passages.firstOrNull() ?: return
         regleSuivant = { passageSuivantDuLivre(passages, it) }
+        enchainement = false
         jouer(premier)
     }
 
@@ -112,6 +134,9 @@ class LecteurPassageViewModel(
         val suivant = _uiState.value.suivant ?: return
         jouer(suivant)
     }
+
+    /** Le Passage à lancer sans pause à la fin du courant, seulement depuis la fiche livre (#217). */
+    private fun suivantAEnchainer(): PassageEcoute? = if (enchainement) _uiState.value.suivant else null
 
     private fun jouer(passage: PassageEcoute) {
         _uiState.update {
@@ -152,6 +177,9 @@ class LecteurPassageViewModel(
                 _uiState.update { it.copy(positionMs = saut.positionMs) }
             }
             SautPassage.Fin -> {
+                // Enchaînement (#217) : on passe au suivant sans aller en fin de clip, dont le
+                // Termine du lecteur arriverait après le lancement du Passage suivant.
+                suivantAEnchainer()?.let { jouer(it); return }
                 // Même état que la fin normale ; le lecteur, amené en fin de clip, la confirmera.
                 lecteur.allerA(passage.dureeMs)
                 onEvenement(EvenementLecteur.Termine)
@@ -169,6 +197,7 @@ class LecteurPassageViewModel(
         reessai?.cancel()
         arreterSuivi()
         regleSuivant = { null }
+        enchainement = false
         _uiState.update { LecteurUiState(cleConfiguree = it.cleConfiguree) }
     }
 
@@ -198,6 +227,7 @@ class LecteurPassageViewModel(
             EvenementLecteur.Chargement -> _uiState.update { it.copy(etat = EtatLecture.Chargement) }
             EvenementLecteur.Termine -> {
                 arreterSuivi()
+                suivantAEnchainer()?.let { jouer(it); return }
                 _uiState.update { it.copy(etat = EtatLecture.Termine, positionMs = it.passage?.dureeMs ?: 0) }
             }
             is EvenementLecteur.Erreur -> onErreur(evenement.erreur)
