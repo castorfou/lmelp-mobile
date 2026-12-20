@@ -52,7 +52,7 @@ flowchart TB
     RSS -->|"nouvel épisode@@nouvel épisode publié dans le flux RSS<br/>flux interrogé toutes les 15 minutes"| AUTO
     AUTO -->|"sync + transcription@@POST /api/rss/sync<br/>puis /api/pgx/transcription/start"| BACK
     RF -->|"audio@@téléchargement audio : rss/sync<br/>ou manuel, page Ajouter une émission"| BACK
-    FF -->|"cookie@@manuel : copie du cookie<br/>valable ~30 min"| BACK
+    FF -->|"cookie@@relai du cookie Babelio (extension Firefox) :<br/>à chaque changement, toutes les 10 min<br/>et au démarrage de Firefox ;<br/>ou collage à la main ; valable ~30 min"| BACK
     CAL -->|"Synology Drive@@Synology Drive<br/>continu, quelques secondes"| DRIVE
     DRIVE -->|"metadata.db@@lecture seule ;<br/>relue dès que metadata.db change"| BACK
     BACK <-->|"transcription@@ssh/scp : envoi audio, retour du .txt et du .json horodaté<br/>(Segments, puis repérage des Passages) ;<br/>PGX perdue à tout moment d'un cycle : pause, puis réessai toutes les heures<br/>(24 h au plus) ; manuel : retranscription de l'archive"| PGX
@@ -141,7 +141,8 @@ Le tableau reprend chaque flux en détail.
 | Clé d'écoute | **manuel**, page **Configuration mobile** du back-office : QR code que l'appli scanne (À propos → Scanner le QR code) ou clé saisie à la main ; la clé vit dans MongoDB (`parametres`) et le back-office peut l'**invalider** à tout moment |
 | Signalement d'un Passage mal découpé | **manuel**, depuis le lecteur web du back-office ou de l'appli (`POST /signalements` sur lmelp-streaming, relayé au back-office `/api/signalements`, source `mobile`) ; stocké dans `signalements`, traité dans le back-office (tuile **Passages signalés**, page des signalements) et clos par une correction du Passage ou par un rejet ; l'appli garde en file les signalements qu'elle n'a pas pu envoyer |
 | Avis critiques (LLM) | manuel, page **Génération Avis Critiques** |
-| Babelio (Valider avec Babelio, Liaison Babelio, couvertures) | manuel uniquement (aucune requête à l'ouverture des pages), 1 requête par `BABELIO_FAIR_SEC`, empreinte Firefox ; cookie copié depuis Firefox **connecté** à Babelio, valable ~30 min |
+| Babelio (Valider avec Babelio, Liaison Babelio, couvertures) | manuel uniquement (aucune requête à l'ouverture des pages), 1 requête par `BABELIO_FAIR_SEC`, empreinte Firefox ; avec le cookie reçu de Firefox (ligne suivante) |
+| Cookie Babelio (Firefox du laptop → back-office, `POST /api/babelio/cookie`) | **automatique** : le **relai du cookie Babelio**, une extension Firefox, envoie le cookie du profil **connecté** à Babelio **à chaque changement**, **toutes les 10 minutes** et **au démarrage de Firefox**, sans jamais contacter Babelio ; rien n'est envoyé si Firefox n'est pas connecté. Le collage à la main reste possible. Cookie valable ~30 min (`BABELIO_COOKIE_MAX_AGE_SEC`). Un blocage (403 ou vérification humaine) n'est levé que par une nouvelle connexion à Babelio : renvoyer le même cookie ne suffit pas. L'extension est signée et installée à la main à chaque nouvelle version ([documentation](https://castorfou.github.io/back-office-lmelp/user/relai-cookie-babelio/), [castorfou/back-office-lmelp#528](https://github.com/castorfou/back-office-lmelp/pull/528)) |
 | Calibre laptop → copie Drive | **continu** (Synology Drive, quelques secondes) |
 | Copie Drive → back-office | lecture seule, relue dès que `metadata.db` change |
 | Copie Drive → Calibre-Web-Automated | **chaque nuit à 00:05 heure de Paris** (tâche planifiée DSM, CWA seulement) |
