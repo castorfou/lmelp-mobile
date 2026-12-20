@@ -163,7 +163,37 @@ iw dev wlp1s0 station dump | grep -E "^Station|TDLS"            # seule la box d
 
 Après cela, le téléphone répond au ping (5 paquets sur 5), `adb connect` aboutit, l'installation de l'APK (24 Mo) prend 10 secondes et un `adb push` de 9,8 Mo atteint 39 Mo/s.
 
-⚠️ `tdls_disabled` ne vaut que jusqu'au redémarrage de `wpa_supplicant` (redémarrage du laptop, ou parfois reconnexion du Wi-Fi). Rien de permanent n'est encore en place : si la panne revient, relancer les deux commandes. Une piste à vérifier pour le rendre durable : un script dans `/etc/NetworkManager/dispatcher.d/` qui lance `wpa_cli -i "$1" set tdls_disabled 1` quand l'interface passe à `up`.
+⚠️ `tdls_disabled` ne vaut que jusqu'au redémarrage de `wpa_supplicant` (redémarrage du laptop, ou parfois reconnexion du Wi-Fi). Pour que la protection tienne, il faut la reposer à chaque connexion : voir le correctif durable ci-dessous.
+
+**Correctif durable** (en place depuis le 6 décembre 2026, vérifié le 20 décembre)
+
+Un script NetworkManager rejoue le correctif chaque fois que l'interface Wi-Fi passe à `up`. Il se pose une fois sur le laptop, avec `sudo`, dans `/etc/NetworkManager/dispatcher.d/90-wifi-no-tdls` (propriétaire `root`, droits `755` : NetworkManager ignore un script modifiable par d'autres) :
+
+```sh
+#!/bin/sh
+# Lien TDLS laptop <-> Pixel unidirectionnel : casse adb sans fil
+[ "$1" = "wlp1s0" ] && [ "$2" = "up" ] || exit 0
+wpa_cli -i "$1" set tdls_disabled 1
+iw dev "$1" set power_save off
+logger -t 90-wifi-no-tdls "tdls_disabled=1 et power_save off posés sur $1"
+```
+
+La veille Wi-Fi se coupe aussi dans la configuration de NetworkManager, dans `/etc/NetworkManager/conf.d/zz-wifi-powersave-off.conf` :
+
+```ini
+[connection]
+wifi.powersave = 2
+```
+
+⚠️ Le nom du fichier compte : Ubuntu fournit `default-wifi-powersave-on.conf`, et NetworkManager lit les fichiers de `conf.d` dans l'ordre alphabétique, le dernier gagnant. Un fichier nommé `99-…` est lu **avant** celui d'Ubuntu et perd ; `zz-…` est lu après.
+
+Remplacer `wlp1s0` par le nom de l'interface si besoin (`ip -br link`). Vérification, après une reconnexion du Wi-Fi :
+
+```bash
+iw dev wlp1s0 get power_save                      # Power save: off
+iw dev wlp1s0 station dump | grep -i tdls         # TDLS peer: no (jamais yes)
+journalctl -b -t 90-wifi-no-tdls | tail -3        # une ligne à chaque connexion
+```
 
 **Ce qui a été écarté**
 
@@ -176,7 +206,27 @@ Après cela, le téléphone répond au ping (5 paquets sur 5), `adb connect` abo
 | Signal ou portée du laptop | −44 dBm en 5 GHz, aucune perte radio |
 | Économie d'énergie Wi-Fi du laptop (`iw dev wlp1s0 get power_save`) | la couper (`sudo iw dev wlp1s0 set power_save off`) a ramené les pertes vers la box de 10 % à 0 %, mais n'a pas rétabli le téléphone |
 
-**Reste inexpliqué** : après le correctif, la latence vers la box garde un profil en dents de scie (de 2 ms à plus de 100 ms, moyenne d'environ 37 ms) alors qu'elle devrait rester sous 5 ms. Ce point n'a pas été étudié, et la cause du démarrage de la panne (environ une semaine avant ce diagnostic) reste inconnue : une mise à jour de `wpa_supplicant`, du firmware Wi-Fi ou du téléphone est possible (`/var/log/apt/history.log` du laptop).
+**Latence en dents de scie après le correctif TDLS**
+
+Après le correctif, la latence vers la box restait en dents de scie (de 2 ms à plus de 100 ms, moyenne d'environ 37 ms) alors qu'elle devrait rester sous 5 ms. Trois causes distinctes, traitées séparément :
+
+| Cause | Symptôme | Correctif |
+|---|---|---|
+| Balayage de reconnexion Bluetooth du contrôleur, qui partage la radio avec le Wi-Fi (MediaTek MT7922) | latence en dents de scie sur le laptop, même avec un Wi-Fi sain | `/etc/bluetooth/main.conf`, section `[LE]` : `ScanIntervalAutoConnect=1024` et `ScanWindowAutoConnect=32`, puis redémarrer le service Bluetooth |
+| Scan Wi-Fi périodique de NetworkManager (`bgscan simple:30:-65:300`, dès que plusieurs bornes sont visibles) | une salve de pics d'environ 5 s toutes les 5 minutes | verrouiller le profil sur la borne (ci-dessous) |
+| Borne lointaine, signal faible, changements de borne entre une box et un répéteur | pics, pertes de paquets, coupures | rester près de la borne choisie |
+
+Pour verrouiller le profil sur la borne (NetworkManager supprime alors les scans périodiques) :
+
+```bash
+sudo nmcli connection modify "NOM_DU_PROFIL" 802-11-wireless.bssid ADRESSE_MAC_DE_LA_BORNE
+nmcli connection up "NOM_DU_PROFIL"          # coupe le Wi-Fi une ou deux secondes
+# retour arrière : la même commande modify avec "" à la place de l'adresse
+```
+
+⚠️ Verrouillé, le laptop ne bascule plus sur un répéteur : à ne faire que si l'on reste près de la borne choisie. Le profil contient le mot de passe Wi-Fi : ne pas le versionner.
+
+Résultat (mesures du 15 décembre 2026, laptop dans le salon, verrouillé sur la box) : 0,06 % à 0,3 % des pings vers la box dépassent 30 ms. La cause du démarrage de la panne (environ une semaine avant le diagnostic) n'a pas été établie.
 
 ## Tester avec une base complète
 
